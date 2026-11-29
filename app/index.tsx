@@ -226,8 +226,21 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
   const [parkingOpen, setParkingOpen] = useState(false);
   const [notices, setNotices] = useState<CityNotice[]>([]);
   const [openNotice, setOpenNotice] = useState<CityNotice | null>(null);
-  const { radioPlaying, radioLoading, nowPlaying, toggleRadio } = useRadio();
+  const { radioPlaying, radioLoading, nowPlaying, toggleRadio, ownerMode, toggleOwnerMode } = useRadio();
   const [cdirExpanded, setCdirExpanded] = useState(false);
+  // Hidden owner toggle: 5 taps on the CDIR label within 3s keeps the
+  // station owner's own listening out of the listener stats.
+  const cdirTapsRef = useRef<number[]>([]);
+  function onCdirLabelTap() {
+    const now = Date.now();
+    const taps = [...cdirTapsRef.current.filter(t => now - t < 3_000), now];
+    if (taps.length >= 5) {
+      cdirTapsRef.current = [];
+      toggleOwnerMode();
+    } else {
+      cdirTapsRef.current = taps;
+    }
+  }
   const [refreshing, setRefreshing] = useState(false);
   const [widgetBanner, setWidgetBanner] = useState(false);
   const [alertExpanded, setAlertExpanded] = useState(false);
@@ -916,7 +929,7 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
 
             <View style={{ flex: 1 }}>
               <View style={styles.mediaLabelRow}>
-                <Text style={[styles.mediaLabel, { color: theme.acc }]} numberOfLines={1}>CDIR</Text>
+                <Text style={[styles.mediaLabel, { color: theme.acc }]} numberOfLines={1} onPress={onCdirLabelTap} suppressHighlighting>{ownerMode ? 'RIDC' : 'CDIR'}</Text>
                 <TouchableOpacity onPress={() => setCdirExpanded(v => !v)} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                   <Ionicons name={cdirExpanded ? 'chevron-up' : 'chevron-down'} size={14} color="rgba(255,255,255,0.35)" />
                 </TouchableOpacity>
