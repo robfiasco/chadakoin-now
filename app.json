@@ -46,7 +46,12 @@
       "favicon": "./assets/files/icon-chadakoin.png"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "origin": "https://now.chadakoindigital.com"
+        }
+      ],
       "expo-asset",
       "expo-audio",
       "@bacons/apple-targets",
