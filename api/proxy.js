@@ -187,6 +187,13 @@ function isRateLimited(ip) {
 }
 
 export default async function handler(req, res) {
+  // Responses carry other sites' content under our origin. The app only
+  // reads them with fetch(), so tell browsers never to render or run them:
+  // a proxied HTML page opened directly would otherwise execute its scripts
+  // as now.chadakoindigital.com.
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+
   const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() ?? 'unknown';
   if (isRateLimited(ip)) {
     return res.status(429).send('Too many requests');
