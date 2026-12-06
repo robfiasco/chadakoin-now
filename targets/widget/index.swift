@@ -43,8 +43,10 @@ struct ParkingInfo {
     let side: String
     let detail: String
 
+    // Jamestown's date, not the phone's time zone, so the side matches the app.
     static func current(for date: Date = Date()) -> ParkingInfo {
-        let cal      = Calendar.current
+        var cal      = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York") ?? .current
         let day      = cal.component(.day,   from: date)
         let month    = cal.component(.month, from: date)
         let isWinter = month >= 11 || month <= 3

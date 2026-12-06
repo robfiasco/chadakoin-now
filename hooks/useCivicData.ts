@@ -368,8 +368,10 @@ async function setCache(key: string, data: unknown): Promise<void> {
 // Jamestown alternate-side rules:
 //   Nov 1 – Mar 31 (daily):   even date → even side, odd date → odd side, move by 10:00 AM
 //   Apr 1 – Oct 31 (monthly): even month → even side, odd month → odd side, same all month
+// Parking follows Jamestown's calendar date, not the device's time zone,
+// so a traveler or out-of-town web visitor sees the same side as residents.
 function computeParking(): ParkingData {
-  const today = new Date();
+  const today = easternNow();
   const day = today.getDate();
   const month = today.getMonth() + 1;
   const isWinter = month >= 11 || month <= 3;
@@ -414,7 +416,7 @@ export function isWinterMonth(d: Date): boolean {
 // Compute 7-day schedule from today's week.
 // Daily mode (Nov–Mar): side flips by date. Monthly mode (Apr–Oct): same side all month.
 export function computeParkingSchedule() {
-  const today = new Date();
+  const today = easternNow();
   const dow = today.getDay();
   const monday = new Date(today);
   monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
