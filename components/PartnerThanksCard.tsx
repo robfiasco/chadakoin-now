@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { dark } from '../lib/colors';
 import { openLink } from '../lib/openLink';
 import { Partner } from '../lib/usePartnerSpotlight';
@@ -28,7 +29,14 @@ export function PartnerThanksCard({ partner, onAdvertise }: { partner: Partner; 
         style={[s.card, { borderColor: `rgba(${rgb},0.28)` }, Platform.OS === 'web' ? webGlass : null]}
       >
         {/* Soft wash of the partner's accent from the top-left corner */}
-        <View pointerEvents="none" style={[s.glow, { backgroundColor: `rgba(${rgb},0.10)` }]} />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[`rgba(${rgb},0.16)`, `rgba(${rgb},0.04)`, `rgba(${rgb},0)`]}
+          locations={[0, 0.45, 1]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
 
         <View style={s.tagRow}>
           <Ionicons name="heart" size={10} color={partner.accent} />
@@ -71,7 +79,6 @@ const s = StyleSheet.create({
     paddingBottom: 18,
     overflow: 'hidden',
   },
-  glow: { position: 'absolute', top: -90, left: -90, width: 220, height: 220, borderRadius: 110 },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 12 },
   tag: { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 1.6 },
   tagMeta: { fontFamily: 'Outfit', fontSize: 9, fontWeight: '600', letterSpacing: 0.4, color: dark.text.subtle },
