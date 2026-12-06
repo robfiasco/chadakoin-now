@@ -4,6 +4,7 @@ import {
   TextInput, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { dark } from '../lib/colors';
 import { apiUrl } from '../lib/api';
@@ -61,7 +62,7 @@ export default function FeedbackScreen({
           type:       formType,
           message:    message.trim(),
           replyTo:    replyTo.trim() || null,
-          appVersion: '1.0.2',
+          appVersion: `${Constants.expoConfig?.version ?? 'unknown'}-${Platform.OS}`,
           timestamp:  new Date().toISOString(),
         }),
       });
