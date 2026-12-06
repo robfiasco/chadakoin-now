@@ -10,7 +10,6 @@ export interface Partner {
   name: string;
   kind: string;
   credit: string;
-  cta: string;
   url: string;
   accent: string;
 }

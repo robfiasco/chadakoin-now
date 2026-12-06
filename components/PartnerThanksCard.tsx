@@ -25,7 +25,7 @@ export function PartnerThanksCard({ partner, onAdvertise }: { partner: Partner; 
         activeOpacity={0.85}
         onPress={() => openLink(partner.url)}
         accessibilityRole="link"
-        accessibilityLabel={`${partner.name}. ${partner.credit} ${partner.cta}`}
+        accessibilityLabel={`${partner.name}. ${partner.kind}. ${partner.credit} Opens ${host}`}
         style={[s.card, { borderColor: `rgba(${rgb},0.28)` }, Platform.OS === 'web' ? webGlass : null]}
       >
         {/* Soft wash of the partner's accent from the top-left corner */}
@@ -53,10 +53,9 @@ export function PartnerThanksCard({ partner, onAdvertise }: { partner: Partner; 
 
         <View style={s.footer}>
           <View style={[s.cta, { backgroundColor: `rgba(${rgb},0.12)`, borderColor: `rgba(${rgb},0.35)` }]}>
-            <Text style={[s.ctaText, { color: partner.accent }]}>{partner.cta}</Text>
+            <Text style={[s.ctaText, { color: partner.accent }]} numberOfLines={1}>{host}</Text>
             <Ionicons name="arrow-forward" size={12} color={partner.accent} />
           </View>
-          <Text style={s.host} numberOfLines={1}>{host}</Text>
         </View>
       </TouchableOpacity>
 
@@ -86,13 +85,12 @@ const s = StyleSheet.create({
   kind: { fontFamily: 'Outfit', fontSize: 12, color: dark.text.muted, marginTop: 4 },
   rule: { height: 1, marginTop: 14, marginBottom: 14 },
   credit: { fontFamily: 'Outfit', fontSize: 13, lineHeight: 20, color: dark.text.primary },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16 },
+  footer: { flexDirection: 'row', marginTop: 16 },
   cta: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
     paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1,
   },
   ctaText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '700' },
-  host: { flexShrink: 1, fontFamily: 'Outfit', fontSize: 11, color: dark.text.subtle },
   advertise: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 8 },
   advertiseText: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.28)' },
   advertiseLink: { fontWeight: '700', color: 'rgba(255,255,255,0.45)' },
