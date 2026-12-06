@@ -1631,7 +1631,10 @@ export function useCivicData(): CivicData {
     setState({
       loading: false,
       error: anyFailed ? 'Could not load live data — showing last cached info.' : null,
-      recycling,
+      // Recompute rather than reuse the value from the top of load(): the
+      // server schedule may have arrived while the feeds were loading, and
+      // the stale copy would overwrite it.
+      recycling: computeRecycling(),
       parking,
       alerts,
       events,
