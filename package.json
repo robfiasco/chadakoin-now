@@ -1,6 +1,6 @@
 {
   "name": "chadakoin-now",
-  "version": "1.11.6",
+  "version": "1.11.7",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
