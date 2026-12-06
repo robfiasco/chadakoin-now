@@ -464,7 +464,30 @@ const oj = StyleSheet.create({
   rowImage: { width: 48, height: 48, borderRadius: 6, backgroundColor: '#1a1008' },
   rowLabel: { fontFamily: 'Outfit', fontSize: 10, fontWeight: '700', color: OJ_SEPIA },
   rowTitle: { fontFamily: 'DMSans_600SemiBold', fontSize: 13, color: '#fff', marginTop: 2, lineHeight: 17 },
+  chipsRow: { flexDirection: 'row', gap: 6, paddingBottom: 10 },
+  chip: {
+    paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+    borderWidth: 1, borderColor: 'rgba(196,154,97,0.22)', backgroundColor: 'rgba(42,28,16,0.4)',
+  },
+  chipOn: { borderColor: 'rgba(212,165,116,0.7)', backgroundColor: 'rgba(212,165,116,0.16)' },
+  chipText: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', color: 'rgba(212,165,116,0.6)' },
+  chipTextOn: { color: OJ_SEPIA },
 });
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LATEST_COUNT = 3;
+
+// Archive stories grouped by release month (from publishDate), newest first.
+// The year only shows once stories span more than one year.
+function archiveMonths(stories: OldJamestownStory[]) {
+  const keys = [...new Set(stories.map(s => s.publishDate.slice(0, 7)))].sort().reverse();
+  const multiYear = new Set(keys.map(k => k.slice(0, 4))).size > 1;
+  return keys.map(key => ({
+    key,
+    label: MONTHS[Number(key.slice(5, 7)) - 1] + (multiYear ? ` ${key.slice(0, 4)}` : ''),
+    count: stories.filter(s => s.publishDate.startsWith(key)).length,
+  }));
+}
 
 function OldJamestownRow({ story, onPress }: { story: OldJamestownStory; onPress: () => void }) {
   return (
@@ -486,6 +509,12 @@ export default function NewsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [blotterOpen, setBlotterOpen] = useState(false);
   const { releasedStories, openStory } = useOldJamestown();
+  // Archive list: 'latest' shows the newest few, or a release month (YYYY-MM).
+  const [archiveFilter, setArchiveFilter] = useState('latest');
+  const archiveMonthList = archiveMonths(releasedStories);
+  const shownStories = archiveFilter === 'latest'
+    ? releasedStories.slice(0, LATEST_COUNT)
+    : releasedStories.filter(s => s.publishDate.startsWith(archiveFilter));
 
   async function onRefresh() {
     setRefreshing(true);
@@ -584,7 +613,21 @@ export default function NewsScreen() {
                 style={oj.sectionLine}
               />
             </View>
-            {releasedStories.map(story => (
+            {releasedStories.length > LATEST_COUNT && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={oj.chipsRow}>
+                {[{ key: 'latest', label: 'Latest', count: 0 }, ...archiveMonthList].map(m => {
+                  const on = archiveFilter === m.key;
+                  return (
+                    <TouchableOpacity key={m.key} onPress={() => setArchiveFilter(m.key)} activeOpacity={0.7}
+                      style={[oj.chip, on && oj.chipOn]} accessibilityRole="button" accessibilityState={{ selected: on }}
+                      accessibilityLabel={m.key === 'latest' ? 'Latest stories' : `${m.label}, ${m.count} ${m.count === 1 ? 'story' : 'stories'}`}>
+                      <Text style={[oj.chipText, on && oj.chipTextOn]}>{m.key === 'latest' ? m.label : `${m.label} · ${m.count}`}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            )}
+            {shownStories.map(story => (
               <OldJamestownRow key={story.id} story={story} onPress={() => openStory(story.slug)} />
             ))}
           </View>
