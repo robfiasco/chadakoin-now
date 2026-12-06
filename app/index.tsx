@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, Image,
-  TouchableOpacity, Animated, Easing, Platform, RefreshControl, Linking,
+  TouchableOpacity, Animated, Easing, Platform, RefreshControl, Linking, AppState,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,8 +16,9 @@ import { useCivic } from '../lib/CivicDataContext';
 import { SKUNKS_SCHEDULE } from '../lib/skunksSchedule';
 import * as WebBrowser from 'expo-web-browser';
 import { useTodaysFact } from '../lib/useTodaysFact';
-import { usePartnerSpotlight } from '../lib/usePartnerSpotlight';
-import { PartnerThanksCard } from '../components/PartnerThanksCard';
+import { usePartners } from '../lib/usePartnerSpotlight';
+import { PartnersCarousel } from '../components/partners/PartnersCarousel';
+import RateCardScreen from './rate-card';
 import { openLink } from '../lib/openLink';
 import { useRadio } from '../lib/RadioContext';
 import { useOldJamestown } from '../lib/OldJamestownContext';
@@ -218,14 +219,29 @@ async function fetchNotices(): Promise<CityNotice[]> {
   } catch { return []; }
 }
 
-export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (index: number) => void }) {
+export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNavigateToTab?: (index: number) => void; isActive?: boolean }) {
   const { theme } = useTheme();
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [gasPrice, setGasPrice] = useState<{ regional: string | null; national: string | null; diff: number | null; period: string | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cityServicesOpen, setCityServicesOpen] = useState(false);
   const [sponsorFeedbackOpen, setSponsorFeedbackOpen] = useState(false);
-  const [advertiseOpen, setAdvertiseOpen] = useState(false);
+  const [rateCardOpen, setRateCardOpen] = useState(false);
+  // "With thanks" carousel animates only while Home is the active tab, the
+  // carousel is scrolled into view, and the app is in the foreground.
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [carouselOnScreen, setCarouselOnScreen] = useState(false);
+  const carouselBox = useRef({ y: 0, h: 0 });
+  const scrollBox = useRef({ y: 0, h: 0 });
+  const checkCarouselOnScreen = () => {
+    const c = carouselBox.current, v = scrollBox.current;
+    const on = c.h > 0 && v.h > 0 && c.y < v.y + v.h - 40 && c.y + c.h > v.y + 40;
+    setCarouselOnScreen(prev => (prev === on ? prev : on));
+  };
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => setAppActive(s === 'active'));
+    return () => sub.remove();
+  }, []);
   const [recyclingOpen, setRecyclingOpen] = useState(false);
   const [parkingOpen, setParkingOpen] = useState(false);
   const [notices, setNotices] = useState<CityNotice[]>([]);
@@ -297,7 +313,7 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
   const { parking, recycling, alerts, dpw } = civic;
   const { latestStory, openStory } = useOldJamestown();
   const todaysFact = useTodaysFact();
-  const partner = usePartnerSpotlight();
+  const partners = usePartners();
   // Null outside a BPU holiday week, so the strip hides itself.
   const holidayNotice = getHolidayNotice(new Date(), getRecyclingSchedule().holidays);
 
@@ -464,6 +480,9 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
 
       <ScrollView
         style={styles.scroll}
+        onLayout={e => { scrollBox.current.h = e.nativeEvent.layout.height; checkCarouselOnScreen(); }}
+        onScroll={e => { scrollBox.current.y = e.nativeEvent.contentOffset.y; checkCarouselOnScreen(); }}
+        scrollEventThrottle={100}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -1020,13 +1039,17 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
           </View>
         </View>
 
-        {partner && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionLabel, { color: theme.acc }]}>With Thanks</Text>
-            </View>
-            <PartnerThanksCard partner={partner} onAdvertise={() => setAdvertiseOpen(true)} />
-          </>
+        {partners.length > 0 && (
+          <View
+            style={{ marginTop: 24 }}
+            onLayout={e => { carouselBox.current = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; checkCarouselOnScreen(); }}
+          >
+            <PartnersCarousel
+              partners={partners}
+              active={isActive && appActive && carouselOnScreen}
+              onAdvertise={() => setRateCardOpen(true)}
+            />
+          </View>
         )}
 
         {updatedTime && (
@@ -1051,13 +1074,9 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
         </View>
       )}
 
-      {advertiseOpen && (
+      {rateCardOpen && (
         <View style={styles.overlay}>
-          <FeedbackScreen
-            onClose={() => setAdvertiseOpen(false)}
-            initialType="business"
-            initialMessage={"I'm interested in advertising in Chadakoin Now. "}
-          />
+          <RateCardScreen onClose={() => setRateCardOpen(false)} />
         </View>
       )}
 
