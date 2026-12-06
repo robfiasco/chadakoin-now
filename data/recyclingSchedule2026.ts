@@ -5,10 +5,10 @@
 // Source: BPU 2026 Recycling Calendar PDF (CALENDAR_URL in bpuHolidays.ts),
 // transcribed week by week. Key = Monday of the collection week.
 //
-// To roll this forward to 2027: replace RECYCLING_WEEKS with the 2027 PDF's
-// weeks (and BPU_HOLIDAYS / CALENDAR_URL in bpuHolidays.ts). That's the
-// whole edit — until then the app shows a "calendar not posted yet" state
-// instead of guessing a week.
+// Built-in copy. New years and corrections go in content/recycling.js, served
+// by /api/recycling and merged on top (lib/recyclingSchedule.ts), so they
+// don't need an App Store build. A week in neither shows "calendar not
+// posted yet" instead of a guess.
 
 export type RecyclingMaterialId = 'plastic' | 'paper' | 'metal' | 'cardboard';
 

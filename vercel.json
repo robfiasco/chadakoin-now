@@ -25,7 +25,8 @@
     { "source": "/api/dpw",           "destination": "/api/dpw" },
     { "source": "/api/archives",      "destination": "/api/archives" },
     { "source": "/api/notices",       "destination": "/api/app-config?view=notices" },
-    { "source": "/api/facts",         "destination": "/api/app-config?view=facts" }
+    { "source": "/api/facts",         "destination": "/api/app-config?view=facts" },
+    { "source": "/api/recycling",     "destination": "/api/app-config?view=recycling" }
   ],
   "functions": {
     "api/dpw.js": { "maxDuration": 60 }

@@ -10,8 +10,8 @@
 // Indigenous Peoples' Day, Veterans Day, MLK Day and Presidents Day are NOT
 // delay days — collection runs normally — so they are deliberately absent.
 //
-// To roll this forward a year: replace the array with next year's dates from
-// the new calendar PDF and update CALENDAR_URL. Nothing else needs touching.
+// Built-in copy. New years and corrections go in content/recycling.js, which
+// the app merges on top (lib/recyclingSchedule.ts) without an App Store build.
 
 export interface BpuHoliday {
   date: string; // 'YYYY-MM-DD', the observed holiday
@@ -65,10 +65,10 @@ export function localDateKey(d: Date): string {
  * a weekend holiday (2026's Jul 4) shifts nothing and a notice would just be
  * noise.
  */
-export function getHolidayNotice(today: Date = new Date()): HolidayNotice | null {
+export function getHolidayNotice(today: Date = new Date(), holidays: BpuHoliday[] = BPU_HOLIDAYS): HolidayNotice | null {
   const todayKey = localDateKey(today);
 
-  for (const h of BPU_HOLIDAYS) {
+  for (const h of holidays) {
     const holiday = parseLocalDate(h.date);
     const dow = holiday.getDay(); // 0 Sun … 6 Sat
     if (dow === 0 || dow === 6) continue; // no weekday routes to shift

@@ -6,7 +6,8 @@ import { ThemedBackground } from '../components/ThemedBackground';
 import { dark } from '../lib/colors';
 import { RecyclingWeek } from '../hooks/useCivicData';
 import { useCivic } from '../lib/CivicDataContext';
-import { getHolidayNotice, CALENDAR_URL, BPU_HOTLINE } from '../data/bpuHolidays';
+import { getHolidayNotice, BPU_HOTLINE } from '../data/bpuHolidays';
+import { getRecyclingSchedule } from '../lib/recyclingSchedule';
 import { openLink } from '../lib/openLink';
 
 const ACC     = '#34d399';
@@ -52,7 +53,7 @@ export default function RecyclingScreen() {
   const { recycling } = civic;
   const [refreshing, setRefreshing] = useState(false);
   // Null outside a BPU holiday week, so the banner hides itself.
-  const holidayNotice = getHolidayNotice();
+  const holidayNotice = getHolidayNotice(new Date(), getRecyclingSchedule().holidays);
 
   async function onRefresh() {
     setRefreshing(true);
@@ -87,13 +88,13 @@ export default function RecyclingScreen() {
         <Text style={styles.sectionLabel}>SCHEDULE</Text>
 
         {recycling.calendarMissing ? (
-          // Bundled schedule only covers its own year (data/recyclingSchedule2026.ts).
+          // No week found in the built-in calendar or the server's additions.
           // @ts-ignore
           <View style={[styles.scheduleCard, glassWeb, { padding: 20, gap: 10 }]}>
             <Text style={styles.missingTitle}>{new Date().getFullYear()} calendar not posted yet</Text>
             <Text style={styles.missingBody}>Check the BPU recycling calendar or call the garbage hotline for this week's material.</Text>
             <View style={styles.delayActions}>
-              <TouchableOpacity onPress={() => openLink(CALENDAR_URL)} activeOpacity={0.75} style={[styles.delayAction, { borderColor: `rgba(${ACC_RGB},0.35)` }]}>
+              <TouchableOpacity onPress={() => openLink(getRecyclingSchedule().calendarUrl)} activeOpacity={0.75} style={[styles.delayAction, { borderColor: `rgba(${ACC_RGB},0.35)` }]}>
                 <Ionicons name="calendar-outline" size={12} color={ACC} />
                 <Text style={[styles.delayActionText, { color: ACC }]}>BPU recycling calendar</Text>
               </TouchableOpacity>
@@ -188,7 +189,7 @@ export default function RecyclingScreen() {
             </View>
             <Text style={styles.delayText}>{holidayNotice.text}</Text>
             <View style={styles.delayActions}>
-              <TouchableOpacity onPress={() => openLink(CALENDAR_URL)} activeOpacity={0.75} style={styles.delayAction}>
+              <TouchableOpacity onPress={() => openLink(getRecyclingSchedule().calendarUrl)} activeOpacity={0.75} style={styles.delayAction}>
                 <Ionicons name="calendar-outline" size={12} color="#f59e0b" />
                 <Text style={styles.delayActionText}>BPU collection calendar</Text>
               </TouchableOpacity>

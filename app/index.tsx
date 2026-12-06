@@ -31,6 +31,7 @@ import { dark } from '../lib/colors';
 import { pickTopStory } from './news';
 import { HOME_SPONSOR } from '../data/homeSponsor';
 import { getHolidayNotice } from '../data/bpuHolidays';
+import { getRecyclingSchedule } from '../lib/recyclingSchedule';
 import FeedbackScreen from './feedback';
 import { CityNotice, CityNoticeDetail, NOTICE_COLOR } from '../components/CityNoticeDetail';
 const HERO_PHOTOS = Platform.OS === 'web'
@@ -294,7 +295,7 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
   const { latestStory, openStory } = useOldJamestown();
   const todaysFact = useTodaysFact();
   // Null outside a BPU holiday week, so the strip hides itself.
-  const holidayNotice = getHolidayNotice();
+  const holidayNotice = getHolidayNotice(new Date(), getRecyclingSchedule().holidays);
 
   const dpwStreetItems = dpw?.items.filter(i => !i.isCitywideSupport) ?? [];
 

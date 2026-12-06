@@ -1,5 +1,6 @@
 import { noticesHandler } from './_notices.js';
 import { factsHandler } from './_facts.js';
+import { recyclingHandler } from './_recycling.js';
 
 // Minimum native app version — bump MIN_VERSION and deploy to force anyone
 // on an older build to update before they can keep using the app. Web is
@@ -16,6 +17,7 @@ export default function handler(req, res) {
   if (req.query?.view === 'notices') return noticesHandler(req, res);
   // /api/facts is rewritten here too (see _facts.js).
   if (req.query?.view === 'facts') return factsHandler(req, res);
+  if (req.query?.view === 'recycling') return recyclingHandler(req, res);
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=60');
   res.status(200).json({ minVersion: MIN_VERSION, storeUrls: STORE_URLS });
 }

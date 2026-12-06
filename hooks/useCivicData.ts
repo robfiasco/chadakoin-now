@@ -6,7 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { XMLParser } from 'fast-xml-parser';
 import { fetchSourceHealth } from './useSourceHealth';
 import { apiUrl } from '../lib/api';
-import { RECYCLING_MATERIALS, RECYCLING_WEEKS } from '../data/recyclingSchedule2026';
+import { RECYCLING_MATERIALS } from '../data/recyclingSchedule2026';
+import { getRecyclingSchedule, loadRecyclingSchedule } from '../lib/recyclingSchedule';
 
 export interface RecyclingWeek {
   material: string;
@@ -546,7 +547,7 @@ function dateKey(d: Date): string {
 
 function recyclingWeekFor(monday: Date): RecyclingWeek | null {
   const startDate = dateKey(monday);
-  const id = RECYCLING_WEEKS[startDate];
+  const id = getRecyclingSchedule().weeks[startDate];
   if (!id) return null;
   const m = RECYCLING_MATERIALS[id];
   const friday = new Date(monday);
@@ -2551,6 +2552,15 @@ export function useCivicData(): CivicData {
     const recycling = computeRecycling();
     setState(prev => ({ ...prev, recycling }));
     pushRecyclingToWidget(recycling);
+
+    // Server additions (e.g. next year's calendar) arrive after first paint;
+    // recompute only if they changed anything.
+    loadRecyclingSchedule().then(changed => {
+      if (!changed) return;
+      const updated = computeRecycling();
+      setState(prev => ({ ...prev, recycling: updated }));
+      pushRecyclingToWidget(updated);
+    });
 
     const [alertsResult, eventsResult, newsResult, lotdResult, libraryResult, countyAlertsResult, dpwResult] = await Promise.allSettled([
       fetchAlerts(),
