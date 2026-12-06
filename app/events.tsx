@@ -830,7 +830,8 @@ export default function EventsScreen() {
   const dayGroups = groupByDay(filtered);
 
   // Each day's header stays pinned while its events scroll, so a long day never loses its date.
-  // ScrollView counts direct children: the Featured fragment, then a header + events pair per day.
+  // ScrollView counts direct children: the Featured block (always exactly one), then a header +
+  // events pair per day.
   const showDays = !loading && filtered.length > 0;
   const stickyDayHeaders = showDays ? dayGroups.map((_, i) => 1 + i * 2) : [];
 
@@ -896,8 +897,11 @@ export default function EventsScreen() {
           />
         }
       >
-        {/* Sponsored shows — always pinned at top, filter-independent */}
-        {activeSponsored.length > 0 && (
+        {/* Featured: paid sponsored shows, or the ad-slot CTA when there are none.
+            One ternary, not two && blocks: React Native Web counts a false child
+            when matching stickyHeaderIndices and native doesn't, so this must
+            always be exactly one child for the day-header indices to line up. */}
+        {activeSponsored.length > 0 ? (
           <>
             <View style={styles.sectionRow}>
               <Ionicons name="star-outline" size={12} color={theme.acc} />
@@ -905,10 +909,7 @@ export default function EventsScreen() {
             </View>
             {activeSponsored.map(show => <SponsoredCard key={show.id} show={show} />)}
           </>
-        )}
-
-        {/* Ad slot CTA — takes the Featured spot when no paid sponsored show is active */}
-        {activeSponsored.length === 0 && (
+        ) : (
           <>
             <View style={styles.sectionRow}>
               <Ionicons name="star-outline" size={12} color={theme.acc} />
