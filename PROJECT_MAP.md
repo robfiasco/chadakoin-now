@@ -1,13 +1,6 @@
 # Project Map
 
-## Overview
-This is a lightweight AI-assisted web app built with Next.js and deployed on Vercel.
-
-## Structure
-- src/ → application code
-- docs/ → architecture + decisions
-- tools/ → scripts + prompts
-- tasks/ → active work + lessons
+Expo / React Native app (iOS, Android, web) with Vercel functions in `api/`. See README.md for the layout, how to update server-served content, and deploys.
 
 ## Rules
 - Keep it simple

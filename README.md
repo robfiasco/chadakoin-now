@@ -1,89 +1,58 @@
 # Chadakoin Now
 
-A free resident utility app for Jamestown, NY. Built to answer the questions locals ask every week — without digging through city websites, social media, or calling 311.
-
-## Why it exists
-
-Jamestown residents have no single place to check:
-- Is my garbage delayed this week?
-- What side of the street do I park on today?
-- Is there a snow emergency active?
-- What's getting recycled this week?
-- What city events are coming up?
-
-Chadakoin Now answers all of that in one glance.
-
----
+A free resident utility app for Jamestown, NY: recycling week, parking side, BPU and county alerts, events, local news, sports, weather, the CDIR radio stream and "From Jamestown's Archives". Ships as an iOS app, an Android build and a web app at [now.chadakoindigital.com](https://now.chadakoindigital.com), all from one codebase.
 
 ## Stack
 
-- **React Native + Expo** (SDK 51)
-- **TypeScript**
-- **expo-router** for file-based navigation
-- **No UI library** — custom components with `StyleSheet`
-- **Bottom tab navigation** — 5 tabs: Home, Recycling, Parking, Alerts, Events
+- **App:** Expo SDK 54 / React Native 0.81, TypeScript, expo-router (web uses static output)
+- **Server:** Vercel functions in `api/` (Hobby plan: at most 12 functions, so some endpoints share one through rewrites in `vercel.json`)
+- **iOS widgets:** SwiftUI in `targets/widget` (via `@bacons/apple-targets`)
+- **Audio:** expo-audio, patched in `patches/` for live-stream lock-screen controls
 
----
-
-## Getting Started
+## Running it
 
 ```bash
-# Install dependencies
-npm install
-
-# Start the dev server
-npx expo start
-
-# Run on Android
-npx expo start --android
-
-# Run on iOS
-npx expo start --ios
+npm install          # also applies patches/ via patch-package
+npm run web          # web dev server
+npx expo export --platform web   # production web build into dist/
 ```
 
-Requires Expo Go on your device or a running Android/iOS emulator.
+Native builds go through EAS (`eas build`, profiles in `eas.json`); iOS builds go to TestFlight with `eas submit` or `eas build --auto-submit`.
 
----
-
-## Project Structure
+## Layout
 
 ```
-chadakoin-now/
-├── app/
-│   ├── _layout.tsx         # Root layout — tab navigator
-│   ├── index.tsx           # Home screen
-│   ├── recycling.tsx       # Recycling screen
-│   ├── parking.tsx         # Parking screen
-│   ├── alerts.tsx          # Alerts screen
-│   └── events.tsx          # Events screen
-├── components/
-│   ├── Card.tsx            # Base card component
-│   ├── SectionHeader.tsx   # Uppercase section label
-│   ├── StatusBadge.tsx     # Colored status pill
-│   └── UpdatedLine.tsx     # "Updated today · 6:00 AM" line
-├── lib/
-│   └── colors.ts           # Color palette constants
-├── services/
-│   └── mockData.ts         # All mock data for MVP
-├── assets/                 # App icons and images
-└── docs/                   # PRD, design system, roadmap
+app/          screens (Home is index.tsx; _layout.tsx hosts the tab pager)
+components/   shared UI
+lib/          contexts (radio, theme, civic data), helpers, reminders
+hooks/        useCivicData.ts: every feed fetch and parser
+data/         content built into the app (places, city services, built-in recycling calendar)
+content/      content the server serves, editable without an App Store build
+api/          Vercel functions; files starting with _ are helpers, not functions
+targets/      iOS home screen widgets
+tools/        BPU feed relay that runs on chadakoindigital.com
 ```
 
----
+## Updating content without an App Store build
 
-## Version
+| What | Edit | Served by |
+|---|---|---|
+| Archive stories | `content/archives.js` + header image in `public/old-jamestown/headers/` | `/api/archives` |
+| Did You Know? facts | `content/facts.js` (append only) | `/api/facts` |
+| Home notices | `api/_notices.js` | `/api/notices` |
+| Recycling weeks, holidays (e.g. next year) | `content/recycling.js` | `/api/recycling` |
+| City events missing from the city calendar | `api/_cityExtras.js` | `/api/proxy` |
 
-**0.1.0** — Initial scaffold with mock data. All 5 screens functional. No live API calls yet.
+Release dates are Eastern calendar dates, checked on the server.
 
-See [CHANGELOG.md](./CHANGELOG.md) and [docs/roadmap.md](./docs/roadmap.md) for what's next.
+## Server endpoints
 
----
+`proxy` (allowlisted feed proxy with last-good cache), `weather` (Apple WeatherKit), `mlb`, `nfl`, `sabres`, `gas`, `dpw` (DPW construction scraper), `cdir` (radio now-playing), `archives`, `feedback` (email via Resend), `source-health`, `app-config` (minimum version, plus notices, facts and recycling).
 
-## Data Sources (Planned)
+## Environment variables (Vercel)
 
-- **Weather**: National Weather Service API (no key required)
-- **Recycling / Alerts**: Jamestown BPU RSS feeds
-- **Parking**: Algorithmic (odd/even date logic) + manual overrides
-- **Events**: Jamestown city calendar
+See `.env.example`: `WEATHERKIT_PRIVATE_KEY`, `EIA_API_KEY`, `RESEND_API_KEY`.
 
-See [docs/data-sources.md](./docs/data-sources.md) for full detail.
+## Deploying
+
+Pushing to `main` deploys the web app and API to production. App changes reach phones only through a new EAS build.
