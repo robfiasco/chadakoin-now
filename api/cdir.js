@@ -4,7 +4,6 @@ export default async function handler(req, res) {
     const r = await fetch('https://radio.chadakoindigital.com/now.json');
     if (!r.ok) return res.status(502).json({ error: 'CDIR fetch failed' });
     const data = await r.json();
-    // Resolve relative artwork URL
     if (data.artwork && !data.artwork.startsWith('http')) {
       data.artwork = `https://radio.chadakoindigital.com${data.artwork}`;
     }

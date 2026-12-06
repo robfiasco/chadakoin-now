@@ -2,7 +2,6 @@
 // Attribution required in UI: "Weather data provided by Apple Weather™"
 //
 // Datasets: currentWeather, forecastHourly, forecastDaily, weatherAlerts, forecastNextHour
-// Returns the same base shape as the old OWM endpoint plus new fields.
 
 import { sign } from 'crypto';
 
@@ -271,7 +270,6 @@ export default async function handler(req, res) {
       }));
 
     const data = {
-      // Base fields (same as before)
       temp:      `${temp}°`,
       feelsLike: `${feels}°`,
       condition,
@@ -283,7 +281,6 @@ export default async function handler(req, res) {
       wind:      `${windMph} mph`,
       humidity:  `${humidity}%`,
       icon,
-      // New fields
       windDir,
       windGust:  gustMph != null ? `${gustMph} mph` : null,
       uvIndex,

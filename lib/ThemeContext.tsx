@@ -28,7 +28,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [themeId, setThemeIdState] = useState<ThemeId>(DEFAULT_THEME_ID);
   const theme = THEMES.find(t => t.id === themeId) ?? THEMES[0];
 
-  // Load persisted theme on mount
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY).then(saved => {
       if (saved && THEMES.find(t => t.id === saved)) {
