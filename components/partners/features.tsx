@@ -128,15 +128,15 @@ export function AmDial({ width, progress, accent, frequency = 1240 }: FeaturePro
         {fmTicks}
         {amTicks}
         {[88, 92, 96, 100, 105, 108].map(f => (
-          <SvgText key={`fl${f}`} x={xFM(f)} y={fmY - 4} fontSize={8} fontWeight="700" fill="#e6ecf0" textAnchor="middle">{f}</SvgText>
+          <SvgText fontFamily="DMSans_700Bold" key={`fl${f}`} x={xFM(f)} y={fmY - 4} fontSize={8} fontWeight="700" fill="#e6ecf0" textAnchor="middle">{f}</SvgText>
         ))}
         {[700, 900, 1100, 1300, 1500].map(f => (
-          <SvgText key={`al${f}`} x={xAM(f)} y={amY + 11} fontSize={8} fontWeight="700" fill="#e6ecf0" textAnchor="middle">{f}</SvgText>
+          <SvgText fontFamily="DMSans_700Bold" key={`al${f}`} x={xAM(f)} y={amY + 11} fontSize={8} fontWeight="700" fill="#e6ecf0" textAnchor="middle">{f}</SvgText>
         ))}
-        <SvgText x={winX + 6} y={fmY + 6} fontSize={6.5} fontWeight="700" fill="rgba(230,236,240,0.7)">FM</SvgText>
-        <SvgText x={winX + 6} y={amY - 1} fontSize={6.5} fontWeight="700" fill="rgba(230,236,240,0.7)">AM</SvgText>
-        <SvgText x={winX + winW - 6} y={fmY + 6} fontSize={6} fill="rgba(230,236,240,0.6)" textAnchor="end">MHz</SvgText>
-        <SvgText x={winX + winW - 6} y={amY - 1} fontSize={6} fill="rgba(230,236,240,0.6)" textAnchor="end">kHz</SvgText>
+        <SvgText fontFamily="DMSans_700Bold" x={winX + 6} y={fmY + 6} fontSize={6.5} fontWeight="700" fill="rgba(230,236,240,0.7)">FM</SvgText>
+        <SvgText fontFamily="DMSans_700Bold" x={winX + 6} y={amY - 1} fontSize={6.5} fontWeight="700" fill="rgba(230,236,240,0.7)">AM</SvgText>
+        <SvgText fontFamily="DMSans_700Bold" x={winX + winW - 6} y={fmY + 6} fontSize={6} fill="rgba(230,236,240,0.6)" textAnchor="end">MHz</SvgText>
+        <SvgText fontFamily="DMSans_700Bold" x={winX + winW - 6} y={amY - 1} fontSize={6} fill="rgba(230,236,240,0.6)" textAnchor="end">kHz</SvgText>
       </Svg>
 
       {/* Bloom behind the needle, centered on the station's tick. */}
