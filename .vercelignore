@@ -11,3 +11,13 @@ docs/
 
 # PDFs
 *.pdf
+
+# Secrets: never upload, even on a CLI deploy
+.env
+.env*
+!.env.example
+*.p8
+*.pem
+*.jks
+*.keystore
+google-service-account.json
