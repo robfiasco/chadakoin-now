@@ -36,7 +36,7 @@ export default function PrivacyPolicyScreen({ onClose }: { onClose?: () => void 
         <View style={s.headerRow}>
           <View>
             <Text style={s.title}>Privacy Policy</Text>
-            <Text style={s.updated}>Last updated: May 1, 2026</Text>
+            <Text style={s.updated}>Last updated: December 6, 2026</Text>
           </View>
           {onClose ? (
             <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -54,7 +54,7 @@ export default function PrivacyPolicyScreen({ onClose }: { onClose?: () => void 
 
         <Section title="What I don't do">
           <Bullet>No user accounts. You don't sign up, log in, or create a profile.</Bullet>
-          <Bullet>I don't ask for your name, email, phone number, or location.</Bullet>
+          <Bullet>I don't ask for your name, phone number or location. The feedback form has an optional email field, only so I can reply.</Bullet>
           <Bullet>I don't use any third-party analytics, advertising SDKs, or behavioral trackers.</Bullet>
           <Bullet>I don't sell, share, or rent data about you to anyone. Ever.</Bullet>
           <Bullet>I don't track you across other apps or websites.</Bullet>
@@ -63,7 +63,7 @@ export default function PrivacyPolicyScreen({ onClose }: { onClose?: () => void 
 
         <Section title="What I do collect">
           <Body>
-            Nothing personal. The app does not collect, store, or transmit your name, email, phone, location, contacts, photos, or device identifiers.
+            Nothing personal. The app does not collect, store, or transmit your name, phone, location, contacts, photos, or device identifiers. (Your email only reaches me if you choose to add it to feedback.)
           </Body>
           <Text style={[s.body, { marginTop: 12 }]}>
             <Text style={s.bold}>Server logs. </Text>
@@ -84,7 +84,16 @@ export default function PrivacyPolicyScreen({ onClose }: { onClose?: () => void 
 
         <Section title="Where content comes from">
           <Body>
-            News, events, and business info come from public sources — RSS feeds and public APIs from places like jamestownny.gov, jamestownbpu.com, wrfalp.com, weather.gov, wgrz.com, and a few others. The app makes anonymous HTTPS requests to those sources. They don't get anything that identifies you.
+            News, events, and business info come from public sources — RSS feeds and public APIs from places like jamestownny.gov, jamestownnybpu.gov, wrfalp.com, wgrz.com, and a few others. Most of these requests go through my server, so the sources only see my server. Images, and some scores (ESPN), load straight from the source, which means that site sees your phone's IP address the way any website would.
+          </Body>
+          <Text style={[s.body, { marginTop: 12 }]}>
+            <Text style={s.bold}>Weather. </Text>
+            Weather comes from Apple Weather through my server. Your location is never sent; the app asks for Jamestown's forecast.
+          </Text>
+        </Section>
+        <Section title="Radio">
+          <Body>
+            When you press play on CDIR, the app connects to my radio server (radio.chadakoindigital.com). Like any streaming server, it logs the connection (IP address, time) to count listeners. Nothing is linked to who you are, and stopping playback ends the connection.
           </Body>
         </Section>
 
@@ -96,7 +105,7 @@ export default function PrivacyPolicyScreen({ onClose }: { onClose?: () => void 
 
         <Section title="Feedback">
           <Body>
-            If you send feedback through the app, I receive what you type via email. I use it to read and respond. I won't add you to any list, and feedback isn't stored in any database.
+            If you send feedback through the app, I receive what you type via email. I use it to read and respond. Messages are delivered by Resend, an email service, and include the app version so I can track down bugs. I won't add you to any list, and feedback isn't stored in any database.
           </Body>
         </Section>
 
