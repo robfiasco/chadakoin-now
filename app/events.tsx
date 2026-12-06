@@ -645,7 +645,7 @@ function DayHeader({ label, dow }: { label: string; dow: string }) {
     && label.includes(String(new Date().getDate()));
 
   return (
-    <View style={dh.row}>
+    <View style={[dh.row, { backgroundColor: theme.bg }]}>
       <Text style={[dh.dow, { color: theme.acc }]}>
         {isToday ? 'TODAY' : dow}
       </Text>
@@ -660,7 +660,8 @@ function DayHeader({ label, dow }: { label: string; dow: string }) {
 }
 
 const dh = StyleSheet.create({
-  row:  { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, marginTop: 4 },
+  // Padding instead of margin so the pinned header's background covers cards scrolling under it.
+  row:  { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, paddingBottom: 8, marginHorizontal: -16, paddingHorizontal: 16 },
   dow:  { fontFamily: 'Outfit', fontSize: 10, fontWeight: '700', letterSpacing: 1.8, minWidth: 40 },
   date: { fontFamily: 'Syne', fontSize: 16, fontWeight: '700', color: '#fff' },
   line: { flex: 1, height: 1 },
@@ -828,6 +829,11 @@ export default function EventsScreen() {
   // never an auto-picked event — so the full list always renders below it.
   const dayGroups = groupByDay(filtered);
 
+  // Each day's header stays pinned while its events scroll, so a long day never loses its date.
+  // ScrollView counts direct children: the Featured fragment, then a header + events pair per day.
+  const showDays = !loading && filtered.length > 0;
+  const stickyDayHeaders = showDays ? dayGroups.map((_, i) => 1 + i * 2) : [];
+
   return (
     <ThemedBackground>
       <SafeAreaView edges={['top']} style={styles.safe}>
@@ -880,6 +886,7 @@ export default function EventsScreen() {
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        stickyHeaderIndices={stickyDayHeaders}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -937,15 +944,12 @@ export default function EventsScreen() {
             </Text>
           </View>
         ) : (
-          <>
-            {/* Day groups */}
-            {dayGroups.map(group => (
-              <View key={group.dateKey} style={{ marginBottom: 6 }}>
-                <DayHeader label={group.label} dow={group.dow} />
-                {group.events.map((e, i) => <EventCard key={i} event={e} />)}
-              </View>
-            ))}
-          </>
+          dayGroups.flatMap(group => [
+            <DayHeader key={`h-${group.dateKey}`} label={group.label} dow={group.dow} />,
+            <View key={`d-${group.dateKey}`} style={{ marginBottom: 6 }}>
+              {group.events.map((e, i) => <EventCard key={i} event={e} />)}
+            </View>,
+          ])
         )}
 
         <Text style={styles.disclaimer}>
