@@ -474,7 +474,7 @@ const oj = StyleSheet.create({
   chipTextOn: { color: OJ_SEPIA },
 });
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const LATEST_COUNT = 3;
 
 // Archive stories grouped by release month (from publishDate), newest first.
@@ -621,7 +621,8 @@ export default function NewsScreen() {
                     <TouchableOpacity key={m.key} onPress={() => setArchiveFilter(m.key)} activeOpacity={0.7}
                       style={[oj.chip, on && oj.chipOn]} accessibilityRole="button" accessibilityState={{ selected: on }}
                       accessibilityLabel={m.key === 'latest' ? 'Latest stories' : `${m.label}, ${m.count} ${m.count === 1 ? 'story' : 'stories'}`}>
-                      <Text style={[oj.chipText, on && oj.chipTextOn]}>{m.key === 'latest' ? m.label : `${m.label} · ${m.count}`}</Text>
+                      {/* Month names only: a count next to a short month ("Dec · 1") read like a date. */}
+                      <Text style={[oj.chipText, on && oj.chipTextOn]}>{m.label}</Text>
                     </TouchableOpacity>
                   );
                 })}
