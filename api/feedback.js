@@ -58,11 +58,15 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'Email service not configured' });
   }
 
-  const typeLabel = TYPE_LABELS[type] ?? type ?? 'Unknown';
+  // Only the message is free text. type and appVersion come from the app's
+  // own code, so anything unexpected is a hand-made request: don't let it
+  // carry text past the message cap.
+  const typeLabel = Object.hasOwn(TYPE_LABELS, type) ? TYPE_LABELS[type] : TYPE_LABELS.general;
+  const version   = typeof appVersion === 'string' && /^[\w.-]{1,20}$/.test(appVersion) ? appVersion : '—';
   const subject   = `[Chadakoin Now] ${typeLabel}`;
   const textBody  = [
     `Type: ${typeLabel}`,
-    `Version: ${appVersion ?? '—'}`,
+    `Version: ${version}`,
     `Time: ${new Date().toISOString()}`,
     replyTo ? `Reply-to: ${replyTo}` : 'Reply-to: (not provided)',
     '',
