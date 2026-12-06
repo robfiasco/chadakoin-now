@@ -1,6 +1,7 @@
 // Jamestown, NY — History Facts of the Day
-// Sourced from the City of Jamestown Historical Marker Book (2022 ed.)
-// One fact is shown per day, cycling deterministically by day-of-year.
+// Bundled OFFLINE FALLBACK only. The live list is content/facts.js, served
+// by /api/facts; edit that, not this. This copy is just what the app shows
+// before the server answers (or when it can't be reached), so it may lag.
 
 export const JAMESTOWN_FACTS: string[] = [
   "In 1739, French officer Baron de Longueuil led 442 soldiers and Native Americans down the Chadakoin River toward the Mississippi — the first recorded expedition through what is now Jamestown.",
@@ -64,12 +65,86 @@ export const JAMESTOWN_FACTS: string[] = [
   "Gurney Ball Bearing, founded in Jamestown in 1903, designed bearings that enabled variable-pitch aircraft propellers — a breakthrough that changed aviation. The company still operates in Jamestown today as part of SKF Group.",
   "Hall-of-Famer Nellie Fox played for the Jamestown Falcons minor league team in 1944, making him the first former Jamestown player elected to the Baseball Hall of Fame.",
   "A white oak tree on Buffalo Street, which sprouted around 1820 within a decade of the city's founding, became the first tree in Jamestown named to the New York State Historic Tree Registry.",
+  "In the fall of 1813, John Blowers built a frame house at what is now 113 North Main Street. It served as a licensed tavern, boarding-house, school, church, and general meeting place until the Fenton Tavern was built in 1814.",
+  "In September 1870, Elial Todd Foote erected a stone monument marking the site of John Blowers's first house in Jamestown. The marker was lost around 1884, when the ground was graded for the Jamestown Street Railway Bridge.",
+  "James Prendergast, born in Pawling, New York, in 1764, lived in a one-and-a-half-story frame house on North Main Street from 1815 to 1836. He later moved to a farm in Kiantone, where he died in 1846.",
+  "By 1815, James Prendergast had laid out streets in the new settlement and divided the blocks into lots 50 feet by 120 feet. Early settlers often spent their first days in his plain clapboard house while they bought a lot for a home or business.",
+  "Jamestown's first recorded death was Elisha Wing, a cousin of James Prendergast, on November 15, 1815. The first burial ground, at Fourth and Clinton Streets, later held five adults and twelve to fourteen children.",
+  "Jamestown's first Methodist Episcopal church, a plain 40-by-50-foot building, was dedicated in 1833. The congregation moved to a new church at Second and Third Streets on July 4, 1886, the year Jamestown became a city.",
+  "In 1817, Elial Todd Foote planted a yellow willow cutting he brought from Warren, Pennsylvania, and transplanted it to his new home in 1823. The tree was later recalled in the 1911 Jamestown High School alma mater and was cut down in December 1918.",
+  "Jamestown's first factory for making wooden pails and tubs was built about 1829 at the lower dam on the Chadakoin River. By the late 1830s it was producing 40,000 to 50,000 pieces a year.",
+  "The largest of Chautauqua Lake's steamboats was the Jamestown, earlier called the Nettie Fox. The 175-foot, three-deck steamer was built to carry as many as 3,000 passengers.",
+  "Horse-drawn streetcars of the Jamestown Street Railway Company served the Boatlanding as early as 1884. The line was electrified in 1891 and continued until 1938.",
+  "The Jamestown Academy, known as the \"Old Academy,\" was erected at Fourth and Spring Streets in 1837. The three-story wooden building served as the village's intermediate and academic school for more than thirty years and was demolished in 1910.",
+  "The commercial area south of the railroad has been called Brooklyn Square since the mid-1860s and a center of trade since 1848. City Council renamed it Roosevelt Square in 1919 after Theodore Roosevelt spoke there, then restored the Brooklyn Square name in 1925.",
+  "The Humphrey House, where South Main Street began, was a popular Brooklyn Square hotel from 1873 to 1932. A section served as the Warren-Jamestown trolley terminal, and a corner of the building housed the Roosevelt Theater, one of three movie theaters in the Square.",
+  "The city later planted a flower garden in the Brooklyn Square triangle, where horses had once been hitched at a mineral fountain. An annual Christmas tree there attracted city carolers from 1913 to 1968.",
+  "Clarissa D. Wheeler, known as \"Dame Wheeler,\" founded the Jamestown Female Seminary in 1849 and headed it until 1859. She taught embroidery and French designs along with penmanship, grammar, spelling, and geography.",
+  "Organized baseball has been played in Jamestown since the Civil War, first in empty fields and later at parks including Celoron and Allen. Municipal Stadium, now Russell E. Diethrick Jr. Park, opened in 1941.",
+  "After occupying various buildings, the Fenton Guards moved into Jamestown's first State Armory at 50 South Main Street in 1888. The unit moved to the Porter Avenue Armory in 1933, and the original armory burned in 1942.",
+  "Allen's Opera House, a frame theater seating up to 1,500, was destroyed by fire on January 12, 1881. Abner E. Allen rebuilt on East Second Street that same year; the building now houses the Lucille Ball Little Theatre of Jamestown.",
+  "The Jamestown Street Railway, which began with horse-drawn cars in 1884, stopped running trolleys on January 29, 1938. The city took over the successor bus service in 1962 and used the old car barns until a new garage was built on Sixth Street in 1976.",
+  "On June 18, 1915, 24-year-old Jamestown police officer George \"Red\" Kendall was shot and killed while responding to a double shooting in the Shaver Block in Brooklyn Square. The Kendall Club, the police benevolent association, was later named in his honor.",
+  "Industry leaders erected the Jamestown Furniture Exposition Building in 1916–17 to display locally made furniture. It hosted semi-annual Furniture Mart exhibitions for a national audience of dealers and salesmen until 1982.",
+  "Jamestown entrepreneurs made several early attempts at automobile manufacturing. About six Duquesnes were assembled around 1905, and about 50 Birmingham Autos were built near Falconer in 1922–23; no known examples survive.",
+  "Present-day Bergman Park was the site of Jamestown's first airfield, a former pasture and pig farm cleared for a crude runway. It hosted barnstorming air shows in the 1920s and was deeded to the city as a park in 1938.",
+  "The Jamestown Municipal Airport on Turner Road in the Town of Ellicott was developed in the early 1930s. It is now owned and operated by Chautauqua County.",
+  "Around 1908, under Mayor Samuel Carlson, the city established farmers' markets, later building an enclosed public market in Brooklyn Square in 1919 and a brick structure in 1928. In 1930 the year-round market had 43 stalls; it closed in 1965.",
+  "After the Jamestown Public Market closed in 1965, a new farmers' market opened in 1992 and ran from spring through fall.",
+  "Lucille Ball was born in Jamestown on August 6, 1911, and raised in nearby Celoron. She died on April 26, 1989, and is buried in the Ball family plot at Lake View Cemetery.",
+  "The Lucille Ball Little Theatre of Jamestown building was dedicated in her honor on May 24, 1991.",
+  "The Crescent Tool Company was founded in Jamestown in 1907 by Karl Peterson, a Swedish immigrant from Malmö. The company developed and manufactured the Crescent adjustable wrench and other hand tools.",
+  "During World War II, the Crescent Tool Company became a war plant, with 100 percent of its production going to the war effort. Crescent tools were used by mechanics and machinists with U.S. forces around the world.",
+  "A washing-machine firm later known as Blackstone moved to Jamestown in 1880 and was incorporated in 1881 as the Vandergrift Manufacturing Company. By 1903 it was operating as the Blackstone Manufacturing Company.",
+  "William J. Maddox, an inventor who was awarded 21 patents, established the Maddox Table Company in Jamestown in 1898. One of his machines polished wooden table tops at a time when many tables were still topped with marble.",
+  "Besides making tables and furniture machinery, William J. Maddox built the Masonic Temple at Third and Pine Streets and the Maddox Building at Third and Main. His Allen Street house later became the home of the Jamestown Boys & Girls Club.",
+  "The West Third Street Bridge, spanning the Chadakoin River, originally opened in 1925–26. It linked downtown Jamestown to growing west-side neighborhoods.",
+  "Virginia Allen donated the original Allen Park property, and the city accepted the deed on October 8, 1906. The park's natural ravine, between East and West Virginia Boulevard and Camp Street, remains a remnant of the wooded landscape early settlers found here.",
+  "Dentist and developer Dr. J. Hamilton Thurston built the Thurston Block townhouses on East Fourth Street between 1875 and 1880. They were among the first residential row houses in Western New York.",
+  "Empire Worsted Mills, incorporated in 1896, turned raw wool into dress goods and men's suiting and later made military uniforms during the world wars. It was the last textile mill operating in Jamestown when it closed in 1955.",
+  "Before it was called Jamestown, the settlement was locally known as \"The Rapids\" and \"Prendergast Mills.\" The name Jamestown was adopted in 1815.",
+  "On December 30, 1816, James Prendergast became postmaster of Jamestown's new post office, located in the Prendergast store at East Second and Main Streets. The first post office account book is held at the Fenton History Center.",
+  "An act of the Legislature incorporating the Village of Jamestown became law on March 6, 1827. The first village election was held at the home of Solomon Jones.",
+  "The Legislature passed Jamestown's city charter on March 31, 1886, and Governor David B. Hill signed the act. The village formally became a city on the evening of April 19, 1886, after the old board of trustees canvassed the first city election.",
+  "Oscar F. Price was elected Jamestown's first mayor on April 13, 1886, receiving 1,780 of 1,950 votes. There was no contest for the office.",
+  "The Nightwatch was established in the Village of Jamestown in 1855, with the primary responsibility of fire surveillance.",
+  "When Jamestown became a city in 1886, James Murray was appointed the first Chief of Police. The force initially consisted of six officers.",
+  "Lake View Cemetery, established on October 5, 1859, was the third burial ground in the Village of Jamestown and was laid out as part of the 19th-century rural cemetery movement. It now holds more than 45,000 burials.",
+  "The Winter Garden Theater opened on North Main Street on December 25, 1913, with tickets at 10 cents. It was the first theater in Jamestown to premiere \"talkie\" films, including The Jazz Singer and Lights of New York, in 1928.",
+  "The Lucille Ball Desi Arnaz Museum opened in Jamestown in 1996 to present and preserve the work of Lucille Ball and Desi Arnaz.",
+  "In 1962, Lucille Ball bought Desi Arnaz's interest in Desilu Productions and became the first woman to preside over a Hollywood studio.",
+  "I Love Lucy, co-created by Jamestown-born Lucille Ball and Desi Arnaz, premiered on CBS on October 15, 1951. The series helped establish the multiple-camera, live-audience format and was among the first television shows shot on 35 mm film.",
+  "The National Comedy Center, a 37,000-square-foot museum dedicated to the art of comedy, opened in Jamestown on August 1, 2018.",
+  "On March 12, 2019, a federal law formally designated Jamestown's National Comedy Center as the official National Comedy Center of the United States.",
+  "The Palace Theater opened in downtown Jamestown on February 5, 1923, with proclamations from Mayor Samuel Carlson and a showing of the Lionel Barrymore film The Face in the Fog.",
+  "In 1956, Lucille Ball and Desi Arnaz premiered their film Forever Darling at Jamestown's Palace Theater, complete with a parade and celebrity guests.",
+  "The restored Palace Theater was renamed the Reg Lenna Civic Center in October 1990, after philanthropists Reginald and Elizabeth Lenna, who provided major support for the renovation.",
+  "Reuben E. Fenton commissioned local architect Aaron Hall to design the Fenton Mansion in 1863. The Italian villa-style house at 67 Washington Street has served as the Fenton History Center since 1964 and was listed on the National Register of Historic Places in 1974.",
+  "The Hall House, a Greek Revival home built in 1846 for lumber and textile businessman William Hall, opened in 2013 as the Fenton History Center's research center.",
+  "Jamestown's first municipal power plant began generating electricity in 1891, supplying 140 carbon-arc lights for downtown streets.",
+  "The Board of Public Utilities was established by Jamestown's 1923 city charter to develop community electric and water services. It is now the largest of 47 municipally owned utilities in New York State.",
+  "The Robert H. Jackson Center in Jamestown was dedicated on May 16, 2003. Chief Justice William H. Rehnquist, who had served as Jackson's law clerk from 1952 to 1953, delivered remarks at the ceremony.",
+  "The Roger Tory Peterson Institute of Natural History was founded in Jamestown in 1984 to preserve Peterson's artwork and related materials and to advance the study and exhibition of nature.",
+  "Across later editions, Roger Tory Peterson's Field Guide to the Birds has sold upwards of 15 million copies. The first edition, published in 1934, had been priced at $2.75 during the Great Depression.",
+  "The J.P. Danielson Tool Company was founded in Jamestown in 1902 by John P. Danielson, a former partner of Crescent Tool's Karl Peterson. It manufactured Bet'r Grip and Autokit wrenches, was purchased by Proto Tool in 1947, and continued operating in Jamestown until 1983.",
 ];
 
-// Returns today's fact, consistent for all users on the same day
-export function getTodaysFact(): string {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor((now.getTime() - start.getTime()) / 86400000);
-  return JAMESTOWN_FACTS[dayOfYear % JAMESTOWN_FACTS.length];
+// Day of the year (Jan 1 = 1) for the Eastern calendar date, matching the
+// server, so offline picks agree with what /api/facts would say. Falls back
+// to the device's local date if Intl time zones aren't available.
+export function easternDayOfYear(now: Date = new Date()): number {
+  let y = now.getFullYear(), m = now.getMonth() + 1, d = now.getDate();
+  try {
+    const key = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(now);
+    const parts = key.split("-").map(Number);
+    if (parts.length === 3 && parts.every(n => Number.isFinite(n))) [y, m, d] = parts;
+  } catch {}
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 86400000);
+}
+
+export function getTodaysFact(facts: string[] = JAMESTOWN_FACTS): string {
+  const list = facts.length > 0 ? facts : JAMESTOWN_FACTS;
+  return list[easternDayOfYear() % list.length];
 }

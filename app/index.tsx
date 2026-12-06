@@ -15,7 +15,7 @@ import { EventItem, NewsItem } from '../hooks/useCivicData';
 import { useCivic } from '../lib/CivicDataContext';
 import { SKUNKS_SCHEDULE } from '../lib/skunksSchedule';
 import * as WebBrowser from 'expo-web-browser';
-import { getTodaysFact } from '../data/jamestown-facts';
+import { useTodaysFact } from '../lib/useTodaysFact';
 import { openLink } from '../lib/openLink';
 import { useRadio } from '../lib/RadioContext';
 import { useOldJamestown } from '../lib/OldJamestownContext';
@@ -292,6 +292,7 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
 
   const { parking, recycling, alerts, dpw } = civic;
   const { latestStory, openStory } = useOldJamestown();
+  const todaysFact = useTodaysFact();
   // Null outside a BPU holiday week, so the strip hides itself.
   const holidayNotice = getHolidayNotice();
 
@@ -1008,7 +1009,7 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
               <Ionicons name="book-outline" size={14} color="#fbbf24" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.factText}>{getTodaysFact()}</Text>
+              <Text style={styles.factText}>{todaysFact}</Text>
               <Text style={styles.factMeta}>Jamestown History</Text>
             </View>
           </View>
