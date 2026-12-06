@@ -22,9 +22,6 @@ export interface RecyclingData {
   thisWeek: RecyclingWeek;
   nextWeek: RecyclingWeek;
   upcomingWeeks: RecyclingWeek[];  // next 4 weeks beyond nextWeek
-  holidayDelay: boolean;
-  affectedDays: string[];
-  upcomingHoliday: { name: string; date: string } | null;
   // True when today falls outside the bundled calendar (e.g. 2027 before
   // its map is added) — the UI shows "calendar not posted yet" instead.
   calendarMissing?: boolean;
@@ -195,36 +192,6 @@ const TTL = {
   dpw:        3 * 60 * 60 * 1000,   // 3h — page updates roughly weekly
 };
 
-// BPU only observes 6 holidays for collection delay (per 2026 Recycling Calendar):
-// New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving, Christmas
-// Update annually
-const BPU_HOLIDAYS_2026 = [
-  '2026-01-01', '2026-05-25', '2026-07-04',
-  '2026-09-07', '2026-11-26', '2026-12-25',
-];
-
-const BPU_HOLIDAYS_2027 = [
-  '2027-01-01', '2027-05-31', '2027-07-05',  // Jul 4 = Sunday → observed Mon Jul 5
-  '2027-09-06', '2027-11-25', '2027-12-24',  // Dec 25 = Saturday → observed Fri Dec 24
-];
-
-const FEDERAL_HOLIDAYS = [...BPU_HOLIDAYS_2026, ...BPU_HOLIDAYS_2027];
-
-const HOLIDAY_NAMES: Record<string, string> = {
-  '2026-01-01': "New Year's Day",
-  '2026-05-25': 'Memorial Day',
-  '2026-07-04': 'Independence Day',
-  '2026-09-07': 'Labor Day',
-  '2026-11-26': 'Thanksgiving',
-  '2026-12-25': 'Christmas',
-  '2027-01-01': "New Year's Day",
-  '2027-05-31': 'Memorial Day',
-  '2027-07-05': 'Independence Day',
-  '2027-09-06': 'Labor Day',
-  '2027-11-25': 'Thanksgiving',
-  '2027-12-24': 'Christmas',
-};
-
 const EMPTY_WEEK: RecyclingWeek = { material: '—', dateRange: '—', exclusions: '', startDate: '', emoji: '♻️' };
 
 const DEFAULTS: Omit<CivicData, 'refresh'> = {
@@ -234,9 +201,6 @@ const DEFAULTS: Omit<CivicData, 'refresh'> = {
     thisWeek: EMPTY_WEEK,
     nextWeek: EMPTY_WEEK,
     upcomingWeeks: [],
-    holidayDelay: false,
-    affectedDays: [],
-    upcomingHoliday: null,
   },
   parking: { active: true, side: null, isWinter: false, mode: 'monthly' as const, switchTime: '1st of month', rule: '' },
   alerts: { hasActiveAlerts: false, activeAlerts: [] },
@@ -438,34 +402,6 @@ export function computeParkingSchedule() {
   });
 }
 
-function computeHolidayDelay(): { hasDelay: boolean; affectedDays: string[]; upcomingHoliday: { name: string; date: string } | null } {
-  const today = new Date();
-  const dow = today.getDay();
-
-  const monday = new Date(today);
-  monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
-  monday.setHours(0, 0, 0, 0);
-
-  const weekDays = [0, 1, 2, 3].map(offset => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + offset);
-    return d.toISOString().split('T')[0];
-  });
-
-  const affected = weekDays.filter(d => FEDERAL_HOLIDAYS.includes(d));
-
-  // Look ahead 7 days for an upcoming holiday (so people can prepare)
-  today.setHours(0, 0, 0, 0);
-  const todayStr = today.toISOString().split('T')[0];
-  const lookahead = new Date(today);
-  lookahead.setDate(today.getDate() + 7);
-  const lookaheadStr = lookahead.toISOString().split('T')[0];
-  const nextHoliday = FEDERAL_HOLIDAYS.find(d => d > todayStr && d <= lookaheadStr && !affected.includes(d));
-  const upcomingHoliday = nextHoliday ? { name: HOLIDAY_NAMES[nextHoliday] ?? 'Holiday', date: nextHoliday } : null;
-
-  return { hasDelay: affected.length > 0, affectedDays: affected, upcomingHoliday };
-}
-
 function parseIcsDate(raw: string): Date | null {
   // ICS date formats: "20260309T120000" (datetime) or "20260309" (date-only)
   const clean = raw.replace(/.*:/,'').trim(); // strip "TZID=...:" prefix
@@ -586,14 +522,10 @@ export function computeRecycling(now: Date = new Date()): RecyclingData {
     weeks.push(week);
   }
 
-  const { hasDelay, affectedDays, upcomingHoliday } = computeHolidayDelay();
   return {
     thisWeek: weeks[0] ?? EMPTY_WEEK,
     nextWeek: weeks[1] ?? EMPTY_WEEK,
     upcomingWeeks: weeks.slice(2),
-    holidayDelay: hasDelay,
-    affectedDays,
-    upcomingHoliday,
     calendarMissing: weeks.length === 0,
   };
 }
