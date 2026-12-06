@@ -18,3 +18,7 @@ web-build/
 google-service-account.json
 *.aab
 *.apk
+
+# Loose working files in the repo root (mockups, screenshots, sample feeds)
+/*.zip
+/*.ics
