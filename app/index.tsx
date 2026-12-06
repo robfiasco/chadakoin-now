@@ -16,6 +16,8 @@ import { useCivic } from '../lib/CivicDataContext';
 import { SKUNKS_SCHEDULE } from '../lib/skunksSchedule';
 import * as WebBrowser from 'expo-web-browser';
 import { useTodaysFact } from '../lib/useTodaysFact';
+import { usePartnerSpotlight } from '../lib/usePartnerSpotlight';
+import { PartnerThanksCard } from '../components/PartnerThanksCard';
 import { openLink } from '../lib/openLink';
 import { useRadio } from '../lib/RadioContext';
 import { useOldJamestown } from '../lib/OldJamestownContext';
@@ -223,6 +225,7 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cityServicesOpen, setCityServicesOpen] = useState(false);
   const [sponsorFeedbackOpen, setSponsorFeedbackOpen] = useState(false);
+  const [advertiseOpen, setAdvertiseOpen] = useState(false);
   const [recyclingOpen, setRecyclingOpen] = useState(false);
   const [parkingOpen, setParkingOpen] = useState(false);
   const [notices, setNotices] = useState<CityNotice[]>([]);
@@ -294,6 +297,7 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
   const { parking, recycling, alerts, dpw } = civic;
   const { latestStory, openStory } = useOldJamestown();
   const todaysFact = useTodaysFact();
+  const partner = usePartnerSpotlight();
   // Null outside a BPU holiday week, so the strip hides itself.
   const holidayNotice = getHolidayNotice(new Date(), getRecyclingSchedule().holidays);
 
@@ -1016,6 +1020,15 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
           </View>
         </View>
 
+        {partner && (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionLabel, { color: theme.acc }]}>With Thanks</Text>
+            </View>
+            <PartnerThanksCard partner={partner} onAdvertise={() => setAdvertiseOpen(true)} />
+          </>
+        )}
+
         {updatedTime && (
           <Text style={styles.updatedLine}>Updated {updatedTime}</Text>
         )}
@@ -1034,6 +1047,16 @@ export default function HomeScreen({ onNavigateToTab }: { onNavigateToTab?: (ind
             onClose={() => setSponsorFeedbackOpen(false)}
             initialType="business"
             initialMessage={'I\'m interested in the Home "Presented by" sponsor slot. '}
+          />
+        </View>
+      )}
+
+      {advertiseOpen && (
+        <View style={styles.overlay}>
+          <FeedbackScreen
+            onClose={() => setAdvertiseOpen(false)}
+            initialType="business"
+            initialMessage={"I'm interested in advertising in Chadakoin Now. "}
           />
         </View>
       )}
