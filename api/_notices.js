@@ -10,6 +10,8 @@
 // Hobby plan caps a deployment at 12): app-config.js serves it, and
 // vercel.json rewrites /api/notices there, so the public URL is unchanged.
 
+import { easternDateKey } from './_eastern.js';
+
 const LEAF_SOURCE = 'https://www.jamestownny.gov/city-of-jamestown-announces-2026-leaf-collection-schedule/';
 
 const HEAP_OTDA = 'https://otda.ny.gov/programs/heap/';
@@ -229,10 +231,6 @@ const NOTICES = [
     source: 'NYS OTDA · WRFA',
   },
 ];
-
-function easternDateKey(d) {
-  return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-}
 
 // ?now= lets the date windows be tested ahead of time. Ignored on
 // production so the live endpoint can't be fed a fake date.

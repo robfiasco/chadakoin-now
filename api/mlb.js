@@ -1,6 +1,8 @@
 // Regional MLB data via MLB Stats API (free, no key required)
 // Teams: New York Mets, Cleveland Guardians, Toronto Blue Jays, Pittsburgh Pirates, New York Yankees
 
+import { easternDateKey } from './_eastern.js';
+
 const TEAMS = [
   { id: 121, name: 'Mets',      abbr: 'NYM' },
   { id: 114, name: 'Guardians', abbr: 'CLE' },
@@ -21,12 +23,6 @@ const ROUND_LABELS = {
 };
 
 const TRACKED_IDS = TEAMS.map(t => t.id).join(',');
-
-// YYYY-MM-DD in Jamestown time — schedule cutoffs are calendar days here,
-// not in UTC (which rolls over at 8pm ET).
-function etDate(d) {
-  return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
-}
 
 // ?now= lets season transitions (Opening Day, mid-November) be tested
 // without waiting for them. Ignored on production so nobody can feed the
@@ -272,7 +268,7 @@ function sendHidden(res, reason, maxAge) {
 export default async function handler(req, res) {
   try {
     const now   = resolveNow(req);
-    const today = etDate(now);
+    const today = easternDateKey(now);
     const year  = Number(today.slice(0, 4));
 
     // Before the tracked teams' first regular-season game the card stays

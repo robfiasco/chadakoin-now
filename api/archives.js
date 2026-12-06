@@ -8,19 +8,9 @@
 // (c) publishing a new story needed an App Store build.
 
 import { ARCHIVE_STORIES } from '../content/archives.js';
+import { easternDateKey } from './_eastern.js';
 
 const SITE_ORIGIN = 'https://now.chadakoindigital.com';
-
-// Release dates are Eastern calendar dates — this app's entire audience is
-// in Jamestown, NY. Vercel runs the function in UTC, so asking the server
-// for "today" directly would flip stories live ~4-5 hours early (UTC
-// midnight is 8pm the previous day in ET). en-CA gives YYYY-MM-DD directly.
-function easternDateKey(now = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(now);
-}
 
 export default async function handler(req, res) {
   try {

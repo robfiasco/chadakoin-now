@@ -6,19 +6,7 @@
 // vercel.json rewrites /api/facts there, so the public URL is unchanged.
 
 import { FACTS } from '../content/facts.js';
-
-// Day of the year (Jan 1 = 1) for the America/New_York calendar date, so
-// every client gets the same fact for a given Eastern day. Vercel runs in
-// UTC, which would otherwise flip the fact ~5 hours early. Same numbering
-// as the app's original local-date getTodaysFact().
-export function easternDayOfYear(now = new Date()) {
-  const key = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/New_York',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(now);
-  const [y, m, d] = key.split('-').map(Number);
-  return { key, day: Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 86400000) };
-}
+import { easternDayOfYear } from './_eastern.js';
 
 export function factsHandler(req, res) {
   try {

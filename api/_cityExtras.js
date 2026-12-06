@@ -6,6 +6,8 @@
 //
 // Underscore prefix: Vercel doesn't count this as a function (Hobby cap).
 
+import { easternDateKey } from './_eastern.js';
+
 export const CITY_EVENTS_URL =
   'https://www.jamestownny.gov/?plugin=all-in-one-event-calendar&controller=ai1ec_exporter_controller&action=export_events&no_html=true';
 
@@ -34,10 +36,6 @@ function esc(s) {
   return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,');
 }
 
-function easternToday() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
-}
-
 function toVevent(e) {
   return [
     'BEGIN:VEVENT',
@@ -60,7 +58,7 @@ export function withCityExtras(body) {
   const endIdx = body.lastIndexOf('END:VCALENDAR');
   if (endIdx === -1) return body;
 
-  const today = easternToday();
+  const today = easternDateKey();
   const add = EXTRAS.filter(e => {
     if (today > e.lastDay) return false;
     if (body.includes(e.uid)) return false;
