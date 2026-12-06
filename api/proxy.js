@@ -57,16 +57,39 @@ const CLEANUP_INTERVAL = 5 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
 const RETRYABLE_STATUSES = new Set([502, 503, 504]);
 
-function fetchUpstream(url) {
+const MAX_REDIRECTS = 5;
+
+function isAllowedUrl(u) {
+  return u.protocol === 'https:' && ALLOWED_HOSTS.has(u.hostname);
+}
+
+// Redirects are followed by hand so every hop is checked against the
+// allowlist; letting fetch follow them would let an approved host bounce
+// the proxy to any address.
+async function fetchUpstream(url) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT_MS);
-  return fetch(url, {
-    signal: ctrl.signal,
-    headers: {
-      'User-Agent': 'ChadakoinNow/1.0',
-      'Accept': 'text/calendar, application/rss+xml, application/xml, application/json, text/xml, */*',
-    },
-  }).finally(() => clearTimeout(t));
+  try {
+    let current = url;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const r = await fetch(current, {
+        signal: ctrl.signal,
+        redirect: 'manual',
+        headers: {
+          'User-Agent': 'ChadakoinNow/1.0',
+          'Accept': 'text/calendar, application/rss+xml, application/xml, application/json, text/xml, */*',
+        },
+      });
+      const location = r.status >= 300 && r.status < 400 ? r.headers.get('location') : null;
+      if (!location) return r;
+      const next = new URL(location, current);
+      if (!isAllowedUrl(next)) throw new Error(`redirect to non-allowlisted ${next.protocol}//${next.hostname}`);
+      current = next.toString();
+    }
+    throw new Error('too many redirects');
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 // Last-good-response cache. Some civic hosts (jamestownnybpu.gov) silently
