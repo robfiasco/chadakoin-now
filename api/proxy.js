@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { CITY_EVENTS_URL, withCityExtras } from './_cityExtras.js';
+import { isMychqEvents, normalizeMychqVenues } from './_mychq.js';
 
 // CORS proxy for RSS/JSON feeds.
 // Add new sources to ALLOWED_HOSTS when integrating new data feeds.
@@ -176,9 +177,12 @@ async function fetchFromRelay({ file, statusKey }) {
   }
 }
 
-// Only the city calendar gets extras; every other feed passes through as-is.
+// Per-feed fixes, applied to fresh and stale responses alike; every other
+// feed passes through as-is.
 function finalBody(target, body) {
-  return target === CITY_EVENTS_URL ? withCityExtras(body) : body;
+  if (target === CITY_EVENTS_URL) return withCityExtras(body);
+  if (isMychqEvents(target)) return normalizeMychqVenues(body);
+  return body;
 }
 
 function sendStale(res, entry, target) {
