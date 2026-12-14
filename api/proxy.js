@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { CITY_EVENTS_URL, withCityExtras } from './_cityExtras.js';
 import { isMychqEvents, normalizeMychqVenues } from './_mychq.js';
+import { isFentonEvents, dropEndedFentonExhibits } from './_fenton.js';
 
 // CORS proxy for RSS/JSON feeds.
 // Add new sources to ALLOWED_HOSTS when integrating new data feeds.
@@ -182,6 +183,7 @@ async function fetchFromRelay({ file, statusKey }) {
 function finalBody(target, body) {
   if (target === CITY_EVENTS_URL) return withCityExtras(body);
   if (isMychqEvents(target)) return normalizeMychqVenues(body);
+  if (isFentonEvents(target)) return dropEndedFentonExhibits(body);
   return body;
 }
 
