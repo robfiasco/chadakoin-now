@@ -69,7 +69,7 @@ const NOTICES = [
     id: 'holiday-lights-2026',
     category: 'Community',
     title: 'Holiday Light & Décor Contest',
-    summary: 'Nominate a decorated Jamestown home by Dec 11',
+    summary: 'Nominations closed. Finalists picked Dec 14–18. Public voting starts Dec 21.',
     startsOn: '2026-11-12',
     expiresAfter: '2027-01-08',
     badges: [
@@ -80,8 +80,8 @@ const NOTICES = [
     ],
     sections: [
       {
-        heading: 'Nominate · Nov 16 – Dec 11',
-        body: 'The city’s 3rd annual contest. Nominate your own home or someone else’s by email (lights@jamestownny.gov) or mail, with photos.',
+        heading: 'Nominations closed',
+        body: 'The city’s 3rd annual contest. Nominations ran Nov 16 – Dec 11 and are now closed.',
       },
       {
         heading: 'Who can enter',
