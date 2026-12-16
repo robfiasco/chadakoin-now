@@ -4,6 +4,7 @@
 // Datasets: currentWeather, forecastHourly, forecastDaily, weatherAlerts, forecastNextHour
 
 import { sign } from 'crypto';
+import { fetchNws, applyNws } from './_nws.js';
 
 const LAT        = 42.097;
 const LON        = -79.2353;
@@ -292,8 +293,12 @@ export default async function handler(req, res) {
       alerts,
     };
 
-    cached = { data, fetchedAt: Date.now() };
-    res.status(200).json(data);
+    // High/low from NWS day and night periods (see _nws.js); unchanged
+    // WeatherKit values if NWS has nothing usable.
+    const final = applyNws(data, await fetchNws());
+
+    cached = { data: final, fetchedAt: Date.now() };
+    res.status(200).json(final);
   } catch (err) {
     console.error('WeatherKit error:', err.message);
     if (cached) return res.status(200).json(cached.data); // serve stale over an error
