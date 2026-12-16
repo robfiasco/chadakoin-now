@@ -30,6 +30,9 @@ import CityServicesScreen from './city-services';
 import RecyclingScreen from './recycling';
 import ParkingScreen from './parking';
 import { WaterTitle } from '../components/WaterTitle';
+import { SantaHat } from '../components/holiday/SantaHat';
+import { Snowfall } from '../components/holiday/Snowfall';
+import { useHolidayTheme } from '../lib/holidayTheme';
 import { dark } from '../lib/colors';
 import { pickTopStory } from './news';
 import { HOME_SPONSOR } from '../data/homeSponsor';
@@ -231,6 +234,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
   // carousel is scrolled into view, and the app is in the foreground.
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [carouselOnScreen, setCarouselOnScreen] = useState(false);
+  const holiday = useHolidayTheme();
   const carouselBox = useRef({ y: 0, h: 0 });
   const scrollBox = useRef({ y: 0, h: 0 });
   const checkCarouselOnScreen = () => {
@@ -368,11 +372,17 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
 
   return (
     <ThemedBackground>
+      {holiday && <Snowfall active={isActive && appActive} />}
 
       <SafeAreaView edges={['top']} style={styles.header}>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <WaterTitle />
+            {holiday ? (
+              <View style={styles.titleWrap}>
+                <WaterTitle />
+                <SantaHat />
+              </View>
+            ) : <WaterTitle />}
             <Text style={[styles.appCity, { color: theme.acc }]}>Jamestown, NY</Text>
           </View>
           <View style={styles.headerRight}>
@@ -1126,6 +1136,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingBottom: 16, paddingTop: 40, zIndex: 10 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  titleWrap: { alignSelf: 'flex-start', maxWidth: '100%' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   appCity: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', color: dark.category.city, letterSpacing: 1.8, textTransform: 'uppercase', marginTop: 4 },
   dateBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(34,211,238,0.1)', borderColor: 'rgba(34,211,238,0.3)' },
