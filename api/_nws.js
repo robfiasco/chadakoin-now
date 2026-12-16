@@ -103,11 +103,13 @@ export function applyNws(data, nws, now = new Date()) {
 
   const todayDay = dayPeriod(periods, today);
   const todayHigh = todayDay?.temperature ?? dayHighByDate.get(today) ?? null;
-  // Midnight–6 AM: the overnight we're in now. Otherwise tonight.
-  const todayNight = hour < 6
-    ? periods.find(p => !p.isDaytime && new Date(p.startTime) <= now && now < new Date(p.endTime))
-      ?? nightPeriod(periods, today)
-    : nightPeriod(periods, today);
+  // Tonight's low at any hour, so midnight–6 AM matches the rest of the day
+  // (no "H 40 · L 48" from a warm overnight). Only if tonight isn't listed,
+  // fall back to the overnight we're in now.
+  const todayNight = nightPeriod(periods, today)
+    ?? (hour < 6
+      ? periods.find(p => !p.isDaytime && new Date(p.startTime) <= now && now < new Date(p.endTime))
+      : undefined);
   const todayLow = todayNight?.temperature ?? null;
 
   const out = { ...data };
