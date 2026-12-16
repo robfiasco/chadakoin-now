@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, RefreshControl, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Platform, RefreshControl, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedBackground } from '../components/ThemedBackground';
@@ -98,7 +98,7 @@ export default function RecyclingScreen() {
                 <Ionicons name="calendar-outline" size={12} color={ACC} />
                 <Text style={[styles.delayActionText, { color: ACC }]}>BPU recycling calendar</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => Linking.openURL(`tel:${BPU_HOTLINE.replace(/-/g, '')}`)} activeOpacity={0.75} style={[styles.delayAction, { borderColor: `rgba(${ACC_RGB},0.35)` }]}>
+              <TouchableOpacity onPress={() => openLink(`tel:${BPU_HOTLINE.replace(/-/g, '')}`)} activeOpacity={0.75} style={[styles.delayAction, { borderColor: `rgba(${ACC_RGB},0.35)` }]}>
                 <Ionicons name="call-outline" size={12} color={ACC} />
                 <Text style={[styles.delayActionText, { color: ACC }]}>{BPU_HOTLINE}</Text>
               </TouchableOpacity>
@@ -193,7 +193,7 @@ export default function RecyclingScreen() {
                 <Ionicons name="calendar-outline" size={12} color="#f59e0b" />
                 <Text style={styles.delayActionText}>BPU collection calendar</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => Linking.openURL(`tel:${BPU_HOTLINE.replace(/-/g, '')}`)} activeOpacity={0.75} style={styles.delayAction}>
+              <TouchableOpacity onPress={() => openLink(`tel:${BPU_HOTLINE.replace(/-/g, '')}`)} activeOpacity={0.75} style={styles.delayAction}>
                 <Ionicons name="call-outline" size={12} color="#f59e0b" />
                 <Text style={styles.delayActionText}>{BPU_HOTLINE}</Text>
               </TouchableOpacity>

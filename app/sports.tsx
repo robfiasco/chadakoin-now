@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, Platform,
-  TouchableOpacity, Linking, Image, ImageBackground, Animated, Easing, RefreshControl,
+  TouchableOpacity, Image, ImageBackground, Animated, Easing, RefreshControl,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -1332,7 +1332,7 @@ export default function SportsScreen() {
                   </View>
                 ));
               })()}
-              <TouchableOpacity onPress={() => Linking.openURL('https://jccjayhawks.com')} activeOpacity={0.7} style={styles.moreLink}>
+              <TouchableOpacity onPress={() => openLink('https://jccjayhawks.com')} activeOpacity={0.7} style={styles.moreLink}>
                 <Text style={[styles.moreLinkText, { color: `${ACC.jcc}70` }]}>Full schedule →</Text>
               </TouchableOpacity>
             </>
@@ -1531,7 +1531,7 @@ export default function SportsScreen() {
                 </>
               )}
 
-              <TouchableOpacity onPress={() => Linking.openURL(SABRES_ESPN)} activeOpacity={0.7} style={styles.moreLink}>
+              <TouchableOpacity onPress={() => openLink(SABRES_ESPN)} activeOpacity={0.7} style={styles.moreLink}>
                 <Text style={[styles.moreLinkText, { color: `${ACC.sabres}70` }]}>More on ESPN →</Text>
               </TouchableOpacity>
             </>
@@ -1582,7 +1582,7 @@ export default function SportsScreen() {
                     />
                   );
                 })}
-                <TouchableOpacity onPress={() => Linking.openURL('https://www.mlb.com')} activeOpacity={0.7} style={[styles.moreLink, { paddingTop: 0 }]}>
+                <TouchableOpacity onPress={() => openLink('https://www.mlb.com')} activeOpacity={0.7} style={[styles.moreLink, { paddingTop: 0 }]}>
                   <Text style={[styles.moreLinkText, { color: `${ACC.mlb}70` }]}>More on MLB.com →</Text>
                 </TouchableOpacity>
               </View>
@@ -1634,7 +1634,7 @@ export default function SportsScreen() {
                       />
                     );
                   })}
-                  <TouchableOpacity onPress={() => Linking.openURL('https://www.espn.com/nfl/')} activeOpacity={0.7} style={[styles.moreLink, { paddingTop: 0 }]}>
+                  <TouchableOpacity onPress={() => openLink('https://www.espn.com/nfl/')} activeOpacity={0.7} style={[styles.moreLink, { paddingTop: 0 }]}>
                     <Text style={[styles.moreLinkText, { color: `${ACC.nfl}70` }]}>More on ESPN →</Text>
                   </TouchableOpacity>
                 </View>

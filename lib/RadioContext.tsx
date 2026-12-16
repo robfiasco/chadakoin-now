@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
-import * as WebBrowser from 'expo-web-browser';
+import { openLink } from './openLink';
 
 export interface NowPlaying {
   title: string;
@@ -313,7 +313,7 @@ export function RadioProvider({ children }: { children: React.ReactNode }) {
         setRadioPlaying(true);
       } catch {
         setRadioPlaying(false);
-        WebBrowser.openBrowserAsync('https://radio.chadakoindigital.com').catch(() => {});
+        openLink('https://radio.chadakoindigital.com');
       } finally {
         setRadioLoading(false);
       }

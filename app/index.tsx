@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, Image,
-  TouchableOpacity, Animated, Easing, Platform, RefreshControl, Linking, AppState,
+  TouchableOpacity, Animated, Easing, Platform, RefreshControl, AppState,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +14,6 @@ import { fetchWeather, WeatherData } from '../services/weather';
 import { EventItem, NewsItem } from '../hooks/useCivicData';
 import { useCivic } from '../lib/CivicDataContext';
 import { SKUNKS_SCHEDULE } from '../lib/skunksSchedule';
-import * as WebBrowser from 'expo-web-browser';
 import { useTodaysFact } from '../lib/useTodaysFact';
 import { usePartners } from '../lib/usePartnerSpotlight';
 import { PartnersCarousel } from '../components/partners/PartnersCarousel';
@@ -469,7 +468,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
             <TouchableOpacity
               style={styles.healthBannerCta}
               activeOpacity={0.8}
-              onPress={() => Linking.openURL(HEALTH_NOTICE.phone)}
+              onPress={() => openLink(HEALTH_NOTICE.phone)}
             >
               <Ionicons name="call-outline" size={13} color="#fff" />
               <Text style={styles.healthBannerCtaText}>{HEALTH_NOTICE.phoneLabel}</Text>
@@ -944,7 +943,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           <View style={styles.cdirRow}>
             <View style={styles.cdirArtCol}>
               <TouchableOpacity
-                onPress={() => WebBrowser.openBrowserAsync('https://radio.chadakoindigital.com').catch(() => {})}
+                onPress={() => openLink('https://radio.chadakoindigital.com')}
                 activeOpacity={0.8}
                 accessibilityLabel="Open CDIR website"
               >
@@ -1002,7 +1001,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                 A living archive of Jamestown's local music scene — past and present. Original recordings, local bands, and community podcasts, streaming 24/7.
               </Text>
               <TouchableOpacity
-                onPress={() => WebBrowser.openBrowserAsync('https://radio.chadakoindigital.com').catch(() => {})}
+                onPress={() => openLink('https://radio.chadakoindigital.com')}
                 activeOpacity={0.7}
                 style={styles.cdirExpandedLink}
               >
