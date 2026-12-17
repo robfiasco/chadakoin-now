@@ -41,7 +41,7 @@ const NOTICES = [
   {
     id: 'county-christmas-eve-hours-2026',
     category: 'County',
-    title: 'County offices close early Dec 24',
+    title: 'County offices close early',
     summary: 'DMV, County Clerk and Social Services close at noon on Christmas Eve, Thu Dec 24.',
     startsOn: '2026-12-16',
     expiresAfter: '2026-12-24',
