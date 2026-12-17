@@ -30,8 +30,45 @@ const AMNESTY_SOURCE = 'https://www.jamestownny.gov/city-of-jamestown-announces-
 
 const HALLOWEEN_SOURCE ='https://www.jamestownny.gov/city-of-jamestown-announces-5th-annual-riverwalk-trick-or-treat-trail-halloween-trick-or-treating-hours/';
 
+const COUNTY_CLERK_XMAS = 'https://chautauquacountyny.gov/county-clerk/news/chautauqua-county-clerk-announces-adjusted-office-hours-christmas-eve';
+const COUNTY_DSS_XMAS = 'https://chautauquacountyny.gov/social-services/news/chautauqua-county-social-services-announces-adjusted-christmas-eve-office';
+
+const RESILIENCY_SURVEY = 'https://bandl.mysocialpinpoint.com/resilient-chautauqua-county';
+const RESILIENCY_SOURCE = 'https://chautauquacountyny.gov/county-executive/news/chautauqua-county-seeks-input-countywide-resiliency-plan-community-survey-and';
+
 const NOTICES = [
   // Listed first: soonest and shortest-lived.
+  {
+    id: 'county-christmas-eve-hours-2026',
+    category: 'County',
+    title: 'County offices close early Dec 24',
+    summary: 'DMV, County Clerk and Social Services close at noon on Christmas Eve, Thu Dec 24.',
+    startsOn: '2026-12-16',
+    expiresAfter: '2026-12-24',
+    badges: [{ from: '2026-12-16', label: 'Thu Dec 24' }],
+    sections: [
+      {
+        heading: 'DMV and County Clerk',
+        body: 'Open 8:30 a.m.–noon.',
+        items: [
+          'Jamestown DMV · 512 W. Third St',
+          'Dunkirk DMV · 3998 Vineyard Dr',
+          'Mayville DMV · Hall R. Clothier Building, 7 N. Erie St',
+          'County Clerk and Weights & Measures · Courthouse, 1 N. Erie St, Mayville',
+        ],
+      },
+      {
+        // The county revised this notice Dec 16: noon, not 2:30 p.m.
+        heading: 'Social Services',
+        body: 'In person 8:30 a.m.–noon at Jamestown (South County Office Building, 110 E. 4th St), Dunkirk (15 W. Lucas Ave) and Mayville (7 N. Erie St). Phone help until 4:30 p.m. at 716-661-8200.',
+      },
+    ],
+    links: [
+      { label: 'County Clerk notice', url: COUNTY_CLERK_XMAS },
+      { label: 'Social Services notice', url: COUNTY_DSS_XMAS },
+    ],
+    source: 'Chautauqua County · Dec 16, 2026',
+  },
   {
     id: 'amnesty-day-2026-11-21',
     category: 'Bulk Trash',
@@ -109,6 +146,30 @@ const NOTICES = [
     ],
     links: [{ label: 'Contest rules', url: HOLIDAY_LIGHTS_RULES }],
     source: 'City of Jamestown · Nov 12, 2026',
+  },
+  {
+    id: 'county-resiliency-survey-2027',
+    category: 'County',
+    title: 'County resiliency plan: share flood and storm spots',
+    summary: 'Survey and hazard maps for the Countywide Resiliency Plan. Due Jan 17.',
+    startsOn: '2026-12-16',
+    expiresAfter: '2027-01-17',
+    badges: [{ from: '2026-12-16', label: 'Due Jan 17' }],
+    sections: [
+      {
+        heading: 'What it is',
+        body: 'The county’s plan for flooding, extreme heat and severe storms. Take the survey, mark hazards you’ve seen on the Natural Hazard Mapper, and mark places worth protecting on the Asset Mapper.',
+      },
+      {
+        heading: 'Paper copies',
+        body: 'Prendergast Library (Jamestown), Bemus Point Public Library, Dunkirk Public Library and Seymour Library (Cassadaga), or by request from the county at 716-363-3621.',
+      },
+    ],
+    links: [
+      { label: 'Survey and maps', url: RESILIENCY_SURVEY },
+      { label: 'County announcement', url: RESILIENCY_SOURCE },
+    ],
+    source: 'Chautauqua County · Dec 8, 2026',
   },
   {
     id: 'council-2026-10-26',
