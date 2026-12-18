@@ -5,6 +5,7 @@ import path from 'node:path';
 import { CITY_EVENTS_URL, withCityExtras } from './_cityExtras.js';
 import { isMychqEvents, normalizeMychqVenues } from './_mychq.js';
 import { isFentonEvents, dropEndedFentonExhibits } from './_fenton.js';
+import { CITY_SNAPSHOT_AT, citySnapshotIcs, isCityCalendar } from './_citySnapshot.js';
 
 // CORS proxy for RSS/JSON feeds.
 // Add new sources to ALLOWED_HOSTS when integrating new data feeds.
@@ -187,6 +188,13 @@ function finalBody(target, body) {
   return body;
 }
 
+// Whether a 200 body is really the feed. The city calendar export has
+// answered 200 with its HTML homepage, which must count as a failure so it
+// never replaces the last good ICS; other feeds accept any 200.
+function isUsableBody(target, body) {
+  return target === CITY_EVENTS_URL ? isCityCalendar(body) : true;
+}
+
 function sendStale(res, entry, target) {
   res.setHeader('Content-Type', entry.contentType);
   res.setHeader('X-Proxy-Stale', '1');
@@ -293,7 +301,9 @@ export default async function handler(req, res) {
     upstream = null;
   }
 
-  if (upstream?.ok) {
+  if (upstream?.ok && !isUsableBody(target, body)) {
+    console.warn(`[proxy] ${parsed.hostname} returned ${upstream.status} without a calendar, using fallback`);
+  } else if (upstream?.ok) {
     const contentType = upstream.headers.get('content-type') ?? 'text/plain';
     await saveLastGood(target, { body, contentType, fetchedAt: Date.now() });
     res.setHeader('Content-Type', contentType);
@@ -304,7 +314,10 @@ export default async function handler(req, res) {
   if (upstream) console.warn(`[proxy] ${parsed.hostname} final status ${upstream.status}`);
 
   const cached = await loadLastGood(target);
-  if (cached) return sendStale(res, cached, target);
+  if (cached && isUsableBody(target, cached.body)) return sendStale(res, cached, target);
+  if (target === CITY_EVENTS_URL) {
+    return sendStale(res, { body: citySnapshotIcs(), contentType: 'text/calendar; charset=utf-8', fetchedAt: CITY_SNAPSHOT_AT }, target);
+  }
 
   // No good copy yet — pass through the upstream's own error status, or 502
   // when it never answered.
