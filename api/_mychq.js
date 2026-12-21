@@ -48,3 +48,28 @@ export function normalizeMychqVenues(body) {
   }
   return changed ? JSON.stringify(json) : body;
 }
+
+// Weekly and other repeating myCHQ listings keep their usual slot on Dec 24
+// and 25 (trivia, karaoke, story time, the library MakerSpace) even though
+// almost none of them meet on Christmas Eve or Day. Repeats are the
+// occurrences whose link ends in their date (/event/<slug>/2026-12-24/);
+// one-off events and anything holiday-themed stay.
+const CHRISTMAS_DAYS = new Set(['12-24', '12-25']);
+const SERIES_URL = /\/\d{4}-\d{2}-\d{2}\/?$/;
+const HOLIDAY_TITLE = /christmas|xmas|holiday|santa|festiv|december/i;
+
+function isChristmasRepeat(e) {
+  const day = String(e?.start_date ?? '').slice(5, 10);
+  return CHRISTMAS_DAYS.has(day) && SERIES_URL.test(String(e?.url ?? '')) && !HOLIDAY_TITLE.test(String(e?.title ?? ''));
+}
+
+export function dropChristmasRepeats(body) {
+  if (typeof body !== 'string') return body;
+  let json;
+  try { json = JSON.parse(body); } catch { return body; }
+  if (!json || !Array.isArray(json.events)) return body;
+  const kept = json.events.filter(e => !isChristmasRepeat(e));
+  if (kept.length === json.events.length) return body;
+  json.events = kept;
+  return JSON.stringify(json);
+}

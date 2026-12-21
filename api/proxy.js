@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { CITY_EVENTS_URL, withCityExtras } from './_cityExtras.js';
-import { isMychqEvents, normalizeMychqVenues } from './_mychq.js';
+import { isMychqEvents, normalizeMychqVenues, dropChristmasRepeats } from './_mychq.js';
 import { isFentonEvents, dropEndedFentonExhibits } from './_fenton.js';
 import { CITY_SNAPSHOT_AT, citySnapshotIcs, isCityCalendar } from './_citySnapshot.js';
 
@@ -183,7 +183,7 @@ async function fetchFromRelay({ file, statusKey }) {
 // feed passes through as-is.
 function finalBody(target, body) {
   if (target === CITY_EVENTS_URL) return withCityExtras(body);
-  if (isMychqEvents(target)) return normalizeMychqVenues(body);
+  if (isMychqEvents(target)) return dropChristmasRepeats(normalizeMychqVenues(body));
   if (isFentonEvents(target)) return dropEndedFentonExhibits(body);
   return body;
 }
