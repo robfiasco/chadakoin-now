@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { CITY_EVENTS_URL, withCityExtras } from './_cityExtras.js';
 import { isMychqEvents, normalizeMychqVenues, dropChristmasRepeats } from './_mychq.js';
-import { isFentonEvents, dropEndedFentonExhibits } from './_fenton.js';
+import { isFentonEvents, dropEndedFentonExhibits, nameFentonClosures } from './_fenton.js';
 import { expandRecurringEvents } from './_rrule.js';
 import { isJccFeed, fillJccCategories } from './_jcc.js';
 import { CITY_SNAPSHOT_AT, citySnapshotIcs, isCityCalendar } from './_citySnapshot.js';
@@ -186,7 +186,7 @@ async function fetchFromRelay({ file, statusKey }) {
 function finalBody(target, body) {
   if (target === CITY_EVENTS_URL) return withCityExtras(expandRecurringEvents(body));
   if (isMychqEvents(target)) return dropChristmasRepeats(normalizeMychqVenues(body));
-  if (isFentonEvents(target)) return dropEndedFentonExhibits(body);
+  if (isFentonEvents(target)) return nameFentonClosures(dropEndedFentonExhibits(body));
   if (isJccFeed(target)) return fillJccCategories(body);
   return body;
 }

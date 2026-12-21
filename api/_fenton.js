@@ -48,3 +48,11 @@ export function dropEndedFentonExhibits(body, now = new Date()) {
   });
   return changed ? out : body;
 }
+
+// Closure items are titled just "Closed for Christmas Eve", which on Events
+// doesn't say what's closed. Name the Fenton in the title.
+export function nameFentonClosures(body) {
+  if (typeof body !== 'string') return body;
+  return body.replace(/<item>[\s\S]*?<\/item>/g, item =>
+    item.replace(/<title>(\s*(?:<!\[CDATA\[)?\s*)Closed\b/i, '<title>$1Fenton History Center closed'));
+}
