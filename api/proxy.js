@@ -6,6 +6,7 @@ import { CITY_EVENTS_URL, withCityExtras } from './_cityExtras.js';
 import { isMychqEvents, normalizeMychqVenues, dropChristmasRepeats } from './_mychq.js';
 import { isFentonEvents, dropEndedFentonExhibits } from './_fenton.js';
 import { expandRecurringEvents } from './_rrule.js';
+import { isJccFeed, fillJccCategories } from './_jcc.js';
 import { CITY_SNAPSHOT_AT, citySnapshotIcs, isCityCalendar } from './_citySnapshot.js';
 
 // CORS proxy for RSS/JSON feeds.
@@ -186,6 +187,7 @@ function finalBody(target, body) {
   if (target === CITY_EVENTS_URL) return withCityExtras(expandRecurringEvents(body));
   if (isMychqEvents(target)) return dropChristmasRepeats(normalizeMychqVenues(body));
   if (isFentonEvents(target)) return dropEndedFentonExhibits(body);
+  if (isJccFeed(target)) return fillJccCategories(body);
   return body;
 }
 

@@ -1,3 +1,5 @@
+import { fillJccCategories } from './_jcc.js';
+
 // JCC's feed mostly uses "W, 6-5" but some sports post "6-5 Win" or
 // "4-7 Loss" (and ties as "T, 2-2"). Anything that isn't a W/L/T game
 // result — meet placings like "100th", bare "WIN" — returns wl: null.
@@ -13,7 +15,7 @@ async function fetchJCC(signal) {
   try {
     const res = await fetch('https://jccjayhawks.com/composite?print=rss', { signal });
     if (!res.ok) return { results: [], upcoming: [], records: {} };
-    const text = await res.text();
+    const text = fillJccCategories(await res.text());
 
     const results = [];
     const upcoming = [];
