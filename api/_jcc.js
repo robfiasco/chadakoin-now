@@ -2,7 +2,8 @@
 // schedule items, mostly upcoming games, so the Sports tab showed a blank
 // sport with the generic 🏅. The sport is in the item's link
 // (/sports/cice/2026-27/schedule), so fill the empty ones from that.
-// Items that already have a category are left alone.
+// Items that already have a category are left alone, except cice games
+// labeled "Hockey" (see below).
 //
 // Underscore prefix: Vercel doesn't count this as a function (Hobby cap).
 
@@ -32,6 +33,10 @@ export function fillJccCategories(body) {
     const slug = /<link>[^<]*\/sports\/([a-z0-9]+)\//.exec(item)?.[1];
     const sport = slug && SPORT_BY_SLUG[slug];
     if (!sport) return item;
+    // cice games are labeled both "Hockey" and "Ice Hockey", which split one
+    // season into two records. Only cice links are touched, so a field
+    // hockey team (its own slug) would stay separate.
+    if (slug === 'cice') item = item.replace(/<category>\s*Hockey\s*<\/category>/, '<category>Ice Hockey</category>');
     if (EMPTY_CATEGORY.test(item)) return item.replace(EMPTY_CATEGORY, `<category>${sport}</category>`);
     // No <category> tag at all: add one after <link>.
     if (!/<category[\s>/]/.test(item)) return item.replace(/(<\/link>)/, `$1<category>${sport}</category>`);
