@@ -5,6 +5,7 @@ import path from 'node:path';
 import { CITY_EVENTS_URL, withCityExtras } from './_cityExtras.js';
 import { isMychqEvents, normalizeMychqVenues, dropChristmasRepeats } from './_mychq.js';
 import { isFentonEvents, dropEndedFentonExhibits } from './_fenton.js';
+import { expandRecurringEvents } from './_rrule.js';
 import { CITY_SNAPSHOT_AT, citySnapshotIcs, isCityCalendar } from './_citySnapshot.js';
 
 // CORS proxy for RSS/JSON feeds.
@@ -182,7 +183,7 @@ async function fetchFromRelay({ file, statusKey }) {
 // Per-feed fixes, applied to fresh and stale responses alike; every other
 // feed passes through as-is.
 function finalBody(target, body) {
-  if (target === CITY_EVENTS_URL) return withCityExtras(body);
+  if (target === CITY_EVENTS_URL) return withCityExtras(expandRecurringEvents(body));
   if (isMychqEvents(target)) return dropChristmasRepeats(normalizeMychqVenues(body));
   if (isFentonEvents(target)) return dropEndedFentonExhibits(body);
   return body;
