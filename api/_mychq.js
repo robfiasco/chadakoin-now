@@ -56,7 +56,7 @@ export function normalizeMychqVenues(body) {
 // one-off events and anything holiday-themed stay.
 const CHRISTMAS_DAYS = new Set(['12-24', '12-25']);
 const SERIES_URL = /\/\d{4}-\d{2}-\d{2}\/?$/;
-const HOLIDAY_TITLE = /christmas|xmas|holiday|santa|festiv|december/i;
+const HOLIDAY_TITLE = /christmas|xmas|santa/i;
 
 function isChristmasRepeat(e) {
   const day = String(e?.start_date ?? '').slice(5, 10);
