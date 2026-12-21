@@ -31,6 +31,7 @@ const AMNESTY_SOURCE = 'https://www.jamestownny.gov/city-of-jamestown-announces-
 const HALLOWEEN_SOURCE ='https://www.jamestownny.gov/city-of-jamestown-announces-5th-annual-riverwalk-trick-or-treat-trail-halloween-trick-or-treating-hours/';
 
 const COUNTY_CLERK_XMAS = 'https://chautauquacountyny.gov/county-clerk/news/chautauqua-county-clerk-announces-adjusted-office-hours-christmas-eve';
+const COUNTY_HOLIDAY_HOURS = 'https://chautauquacountyny.gov/alert/holiday-office-hours';
 const COUNTY_DSS_XMAS = 'https://chautauquacountyny.gov/social-services/news/chautauqua-county-social-services-announces-adjusted-christmas-eve-office';
 
 const RESILIENCY_SURVEY = 'https://bandl.mysocialpinpoint.com/resilient-chautauqua-county';
@@ -41,14 +42,36 @@ const NOTICES = [
   {
     id: 'county-christmas-eve-hours-2026',
     category: 'County',
-    title: 'County offices close early',
-    summary: 'DMV, County Clerk and Social Services close at noon on Christmas Eve, Thu Dec 24.',
+    title: 'County holiday office hours',
+    // Leads with the next change: Christmas Eve, then New Year's Eve, then
+    // the Jan 1 closure itself.
+    summaries: [
+      { from: '2026-12-16', text: 'County offices close at noon Thu Dec 24 and Thu Dec 31, and are closed Fri Dec 25 and Fri Jan 1.' },
+      { from: '2026-12-25', text: 'County offices close at noon on New Year’s Eve, Thu Dec 31, and are closed Fri Jan 1. Normal hours resume Mon Jan 4.' },
+      { from: '2027-01-01', text: 'County offices are closed today, Fri Jan 1. Normal hours resume Mon Jan 4.' },
+    ],
     startsOn: '2026-12-16',
-    expiresAfter: '2026-12-24',
-    badges: [{ from: '2026-12-16', label: 'Thu Dec 24' }],
+    expiresAfter: '2027-01-01',
+    badges: [
+      { from: '2026-12-16', label: 'Thu Dec 24' },
+      { from: '2026-12-25', label: 'Thu Dec 31' },
+      { from: '2027-01-01', label: 'Closed today' },
+    ],
     sections: [
       {
-        heading: 'DMV and County Clerk',
+        heading: 'Holiday schedule',
+        items: [
+          'Thu Dec 24 · Close at noon',
+          'Fri Dec 25 · Closed',
+          'Mon Dec 28 · Normal hours',
+          'Thu Dec 31 · Close at noon',
+          'Fri Jan 1 · Closed',
+          'Mon Jan 4 · Normal hours',
+          'Essential and emergency services stay open throughout',
+        ],
+      },
+      {
+        heading: 'Christmas Eve: DMV and County Clerk',
         body: 'Open 8:30 a.m.–noon.',
         items: [
           'Jamestown DMV · 512 W. Third St',
@@ -59,11 +82,12 @@ const NOTICES = [
       },
       {
         // The county revised this notice Dec 16: noon, not 2:30 p.m.
-        heading: 'Social Services',
+        heading: 'Christmas Eve: Social Services',
         body: 'In person 8:30 a.m.–noon at Jamestown (South County Office Building, 110 E. 4th St), Dunkirk (15 W. Lucas Ave) and Mayville (7 N. Erie St). Phone help until 4:30 p.m. at 716-661-8200.',
       },
     ],
     links: [
+      { label: 'County holiday hours', url: COUNTY_HOLIDAY_HOURS },
       { label: 'County Clerk notice', url: COUNTY_CLERK_XMAS },
       { label: 'Social Services notice', url: COUNTY_DSS_XMAS },
     ],
@@ -327,6 +351,13 @@ function resolveNow(req) {
   return new Date();
 }
 
+// Latest dated summary that has started; falls back to the plain summary.
+function currentSummary(n, today) {
+  let text = n.summary;
+  for (const s of n.summaries ?? []) if (today >= s.from) text = s.text;
+  return text;
+}
+
 function currentBadge(badges, today) {
   let label = null;
   for (const b of badges ?? []) if (today >= b.from) label = b.label;
@@ -338,7 +369,8 @@ export function noticesHandler(req, res) {
     const today = easternDateKey(resolveNow(req));
     const notices = NOTICES
       .filter(n => today >= n.startsOn && today <= n.expiresAfter)
-      .map(({ badges, startsOn, expiresAfter, ...n }) => ({ ...n, badge: currentBadge(badges, today) }));
+      .map(({ badges, summaries, startsOn, expiresAfter, ...n }) =>
+        ({ ...n, summary: currentSummary({ summary: n.summary, summaries }, today), badge: currentBadge(badges, today) }));
 
     // Short TTL: windows and badges flip at Eastern midnight.
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
