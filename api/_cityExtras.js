@@ -29,6 +29,21 @@ const EXTRAS = [
       "Floats, Santa and fireworks. The city's Christmas tree on Tracy Plaza is officially lit during the parade.",
     url: 'https://www.jamestownny.gov/holiday-season-takes-shape-as-jamestowns-annual-christmas-tree-is-set-to-arrive-at-city-hall/',
   },
+  {
+    uid: 'chadakoin-now-2027-boe-reorganization@chadakoindigital.com',
+    // County event, so the city feed won't normally carry it; skip ours if
+    // it ever does on the same day.
+    alreadyListed: /SUMMARY:[^\r\n]*board of elections[^\r\n]*reorgani/i,
+    day: '20270104',
+    lastDay: '2027-01-04',
+    summary: 'Chautauqua County Board of Elections Reorganization Meeting',
+    dtstart: '20270104T090000',
+    dtend: '20270104T100000',
+    location: 'Chautauqua County Board of Elections, 7 N. Erie St., Mayville, NY 14757',
+    description:
+      'Annual public reorganizational meeting for commissioners Luz E. Torres and Nacole L. Ellis to select a president and secretary for 2027.',
+    url: 'https://chautauquacountyny.gov/board-of-elections/Board-of-Elections',
+  },
 ];
 
 // ICS text escaping (RFC 5545 §3.3.11). The client unescapes "\,".
