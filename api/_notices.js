@@ -172,6 +172,26 @@ const NOTICES = [
     source: 'Chautauqua County · Dec 8, 2026',
   },
   {
+    id: 'county-ag-district-inclusion-2027',
+    category: 'County',
+    title: 'Agricultural District inclusion window',
+    summary: 'Landowners can request farmland inclusion in a certified Agricultural District Jan 2–31. Due 4:30 p.m. Jan 31.',
+    startsOn: '2026-12-21',
+    expiresAfter: '2027-01-31',
+    badges: [{ from: '2026-12-21', label: 'Due Jan 31' }],
+    sections: [
+      {
+        heading: 'Eligibility & window',
+        body: 'Jan 2–31, 2027 for parcels predominantly consisting of viable agricultural land (separate from the agricultural property tax assessment program).',
+      },
+      {
+        heading: 'How to apply',
+        body: 'Submit the Agricultural District Inclusion Worksheet, property description, tax map ID, and parcel location map by 4:30 p.m. Jan 31, 2027 to Chautauqua County Dept. of Planning & Development, Attn: Lauren Sharp, 201 W. Third St., Suite 115, Jamestown, NY 14701, or email sharpl@chqgov.com (716-661-8245).',
+      },
+    ],
+    source: 'Chautauqua County · Dec 21, 2026',
+  },
+  {
     id: 'council-2026-10-26',
     category: 'City Council',
     title: 'Public hearing: BPU Digital Services Division',
