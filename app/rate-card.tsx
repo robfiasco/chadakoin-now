@@ -37,9 +37,14 @@ const FOUNDER_ADDONS = [
   },
 ];
 
-function SectionBadge({ label, color }: { label: string; color: string }) {
+// `rgb` gives a quieter outline and fill for secondary badges; the label
+// stays full strength so 9px caps stay readable on the dark card.
+function SectionBadge({ label, color, rgb }: { label: string; color: string; rgb?: string }) {
+  const frame = rgb
+    ? { borderColor: `rgba(${rgb},0.25)`, backgroundColor: `rgba(${rgb},0.08)` }
+    : { borderColor: `${color}40`, backgroundColor: `${color}18` };
   return (
-    <View style={[s.sectionBadge, { borderColor: `${color}40`, backgroundColor: `${color}18` }]}>
+    <View style={[s.sectionBadge, frame]}>
       <Text style={[s.sectionBadgeText, { color }]}>{label}</Text>
     </View>
   );
@@ -103,7 +108,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
 
           {/* ── Public Featured ── */}
           <View style={[s.card, { borderColor: dark.border, backgroundColor: dark.surface }]}>
-            <SectionBadge label="PUBLIC · VISIT ONLY" color={`rgba(${accRGB},0.6)`} />
+            <SectionBadge label="PUBLIC · VISIT ONLY" color={acc} rgb={accRGB} />
             <Text style={s.cardTitle}>Public Featured</Text>
             <View style={s.priceRow}>
               <Text style={[s.priceMain, { color: acc }]}>${FEATURED_FLAT_MONTHLY}<Text style={s.pricePer}>/mo</Text></Text>
@@ -128,7 +133,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
 
           {/* ── Extended Profile ── */}
           <View style={[s.card, { borderColor: dark.border, backgroundColor: dark.surface }]}>
-            <SectionBadge label="ANY VISIT LISTING" color={`rgba(${accRGB},0.6)`} />
+            <SectionBadge label="ANY VISIT LISTING" color={acc} rgb={accRGB} />
             <Text style={s.cardTitle}>Extended Profile</Text>
             <View style={s.priceRow}>
               <Text style={[s.priceMain, { color: acc }]}>{EXTENDED_PROFILE_PRICE}</Text>
@@ -150,7 +155,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
 
           {/* ── Business Story ── */}
           <View style={[s.card, { borderColor: dark.border, backgroundColor: dark.surface }]}>
-            <SectionBadge label="ANY VISIT LISTING" color={`rgba(${accRGB},0.6)`} />
+            <SectionBadge label="ANY VISIT LISTING" color={acc} rgb={accRGB} />
             <Text style={s.cardTitle}>Business Story</Text>
             <View style={s.priceRow}>
               <Text style={[s.priceMain, { color: acc }]}>{BUSINESS_STORY_PRICE}</Text>
@@ -172,7 +177,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
 
           {/* ── Home "Presented by" ── */}
           <View style={[s.card, { borderColor: dark.border, backgroundColor: dark.surface }]}>
-            <SectionBadge label="HOME · SINGLE SPONSOR" color={`rgba(${accRGB},0.6)`} />
+            <SectionBadge label="HOME · SINGLE SPONSOR" color={acc} rgb={accRGB} />
             <Text style={s.cardTitle}>Home "Presented by"</Text>
             <View style={s.priceRow}>
               <Text style={[s.priceMain, { color: acc }]}>${HOME_SPONSOR_MONTHLY}<Text style={s.pricePer}>/mo</Text></Text>
@@ -194,7 +199,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
 
           {/* ── Events Featured ── */}
           <View style={[s.card, { borderColor: dark.border, backgroundColor: dark.surface }]}>
-            <SectionBadge label="EVENTS" color={`rgba(${accRGB},0.6)`} />
+            <SectionBadge label="EVENTS" color={acc} rgb={accRGB} />
             <Text style={s.cardTitle}>Events Featured</Text>
             <View style={[s.priceRow, { flexWrap: 'wrap', gap: 8 }]}>
               {EVENT_BOOST_PRICES.map(p => (
