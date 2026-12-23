@@ -34,6 +34,10 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.json" />
         <link rel="preload" as="image" href="/JTNY1.jpg" fetchPriority="high" />
+        {/* Vercel Web Analytics via its plain script (served by Vercel on
+            this domain), so the native app gets no extra dependency. */}
+        <script dangerouslySetInnerHTML={{ __html: 'window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};' }} />
+        <script defer src="/_vercel/insights/script.js" />
         <style>{`
           * { box-sizing: border-box; }
 
