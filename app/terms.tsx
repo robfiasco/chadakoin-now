@@ -39,7 +39,7 @@ export default function TermsOfUseScreen({ onClose }: { onClose: () => void }) {
         <View style={s.headerRow}>
           <View>
             <Text style={s.title}>Terms of Use</Text>
-            <Text style={s.updated}>Last updated: April 17, 2026</Text>
+            <Text style={s.updated}>Last updated: December 26, 2026</Text>
           </View>
           <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Ionicons name="close" size={18} color="rgba(255,255,255,0.6)" />
@@ -50,7 +50,7 @@ export default function TermsOfUseScreen({ onClose }: { onClose: () => void }) {
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
         <Body>
-          Thanks for using Chadakoin Now. By using the app, you agree to these terms. They're short and written like a normal person wrote them.
+          Thanks for using Chadakoin Now. By using the app or its website, you agree to these terms.
         </Body>
 
         <Section title="Who made this">
@@ -59,7 +59,7 @@ export default function TermsOfUseScreen({ onClose }: { onClose: () => void }) {
 
         <Section title="What the app does">
           <Body>
-            Chadakoin Now is a local information app for Jamestown, NY — weather, news, events, places to visit, city services. Content comes from public RSS feeds, public APIs, and things I've added myself.
+            Chadakoin Now is a free local information app for Jamestown, NY, on iPhone and the web: weather, news, sports, events, places to visit, recycling, parking and city services, plus CDIR community radio. Content comes from public feeds and websites, public APIs, and things I've added myself.
           </Body>
         </Section>
 
@@ -78,20 +78,20 @@ export default function TermsOfUseScreen({ onClose }: { onClose: () => void }) {
           </Text>
         </Section>
 
-        <Section title="How businesses get listed">
+        <Section title="Listings and sponsorships">
           <Text style={[s.body, { marginBottom: 10 }]}>
-            The Visit section lists local businesses. Two things to know:
+            The app lists local businesses and shows a few spots local businesses can sponsor. Two things to know:
           </Text>
           <Text style={s.body}>
             <Text style={s.bold}>Editor's Picks. </Text>
             These are places I've personally visited and think are worth recommending. They reflect my own experience — not paid endorsement. If I haven't been there or didn't like it, it's not listed.
           </Text>
           <Text style={[s.body, { marginTop: 10 }]}>
-            <Text style={s.bold}>Featured placement. </Text>
-            Some businesses pay to be featured. Featured listings are always clearly marked. Paying doesn't make something an Editor's Pick, and Editor's Picks are never for sale.
+            <Text style={s.bold}>Paid placements. </Text>
+            Some businesses pay for visibility: Founding Featured and Featured placement in Visit, the Home "Presented by" spot, Events Featured, Extended Profiles, Business Stories and the Sports team spot. Paid placements are always clearly labeled. Paying doesn't make something an Editor's Pick, and Editor's Picks are never for sale. Prices for most placements are on the rate card in the app.
           </Text>
           <Text style={[s.body, { marginTop: 10 }]}>
-            Own a business and want a correction or removal? Email rob@robfiasco.dev.
+            Own a business and want a correction or removal? Email rob@chadakoindigital.com.
           </Text>
         </Section>
 
@@ -132,7 +132,7 @@ export default function TermsOfUseScreen({ onClose }: { onClose: () => void }) {
         </Section>
 
         <Section title="Questions">
-          <Body>rob@robfiasco.dev</Body>
+          <Body>rob@chadakoindigital.com</Body>
         </Section>
 
         <Text style={s.footer}>
