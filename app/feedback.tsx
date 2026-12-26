@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   TextInput, KeyboardAvoidingView, Platform,
@@ -12,28 +12,41 @@ import { apiUrl } from '../lib/api';
 const ACC     = '#22d3ee';
 const ACC_RGB = '34,211,238';
 const MAX_LEN = 1500;
+// The counter only shows once the message gets close to the limit.
+const COUNTER_AT = 200;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const TYPES = [
-  { key: 'general',    label: 'General feedback' },
-  { key: 'bug',        label: 'Bug or issue' },
-  { key: 'suggestion', label: 'Suggestion' },
-  { key: 'correction', label: 'Correction (wrong hours, bad link, etc.)' },
-  { key: 'business',   label: 'Featured Placement inquiry' },
-  { key: 'event',      label: 'Event Boost inquiry' },
-  { key: 'team',       label: 'Featured Team inquiry' },
+type FormType = { key: string; label: string; placeholder: string };
+
+// Keys are what /api/feedback receives. The old keys (general, bug,
+// suggestion, correction, business, event, team) must keep working: older
+// installed builds still send them.
+const GENERAL_TYPES: FormType[] = [
+  { key: 'general',    label: 'General feedback',              placeholder: "What's on your mind?" },
+  { key: 'bug',        label: 'Report a problem',              placeholder: 'What happened, and which screen were you on?' },
+  { key: 'suggestion', label: 'Suggest an improvement',        placeholder: 'What would you like to see in the app?' },
+  { key: 'correction', label: 'Report incorrect information',  placeholder: "Which business or event? What's wrong, and what should it be?" },
 ];
 
-const PLACEHOLDERS: Record<string, string> = {
-  general:    "What's on your mind?",
-  bug:        'What did you expect to happen? What actually happened? Which screen were you on?',
-  suggestion: 'What would you like to see in the app?',
-  correction: "Which business or event? What's wrong, and what should it be?",
-  business:   "Tell us about your business and what you'd like to know about Featured Placement.",
-  event:      "What's the event, and when? We'll get it featured at the top of the Events tab.",
-  team:       "What team or league, and what would you like to know about Featured Placement on Sports?",
-};
+const BUSINESS_TYPES: FormType[] = [
+  { key: 'advertise',      label: 'Advertise or sponsor',          placeholder: 'Which placement interests you, and for how long?' },
+  { key: 'business',       label: 'Feature my business',           placeholder: "Tell me about your business and what you'd like to know about Featured placement." },
+  { key: 'event',          label: 'Promote an event',              placeholder: "What's the event, and when is it?" },
+  { key: 'story',          label: 'Submit a business story',       placeholder: 'What story would you like to tell about your business?' },
+  { key: 'team',           label: 'Sports / team sponsorship',     placeholder: "Which team or league, and what would you like to know?" },
+  { key: 'listing_update', label: 'Update my business information', placeholder: 'Which business, and what should change (hours, address, links)?' },
+  { key: 'business_other', label: 'Other business inquiry',        placeholder: 'How can I help?' },
+];
+
+const BUSINESS_KEYS = new Set(BUSINESS_TYPES.map(t => t.key));
 
 type Status = 'idle' | 'sending' | 'sent' | 'error';
+
+function errorMessage(status: number | null): string {
+  if (status === 429) return "You've sent several messages in a short time. Please try again in about 15 minutes.";
+  if (status === 400) return 'Something in the form needs a fix. Check your email address and try again.';
+  return "That didn't go through. Check your connection and try again in a minute, or email rob@chadakoindigital.com.";
+}
 
 export default function FeedbackScreen({
   onClose,
@@ -44,16 +57,32 @@ export default function FeedbackScreen({
   initialType?: string;
   initialMessage?: string;
 }) {
-  const [formType, setFormType] = useState(initialType);
+  // A business type (from Settings, the rate card, Home, Events, Sports or
+  // Visit) opens the business inquiry form; anything else is general feedback.
+  const isBusiness = BUSINESS_KEYS.has(initialType);
+  const types = isBusiness ? BUSINESS_TYPES : GENERAL_TYPES;
+  const startType = types.some(t => t.key === initialType) ? initialType : types[0].key;
+
+  const [formType, setFormType] = useState(startType);
   const [message, setMessage]   = useState(initialMessage);
   const [replyTo, setReplyTo]   = useState('');
   const [status, setStatus]     = useState<Status>('idle');
+  const [error, setError]       = useState('');
+  const sendingRef = useRef(false);
 
   const remaining = MAX_LEN - message.length;
+  const email = replyTo.trim();
+  const emailInvalid = email.length > 0 && !EMAIL_RE.test(email);
+  const canSend = message.trim().length > 0 && !emailInvalid && status !== 'sending';
+  const current = types.find(t => t.key === formType) ?? types[0];
+  const title = isBusiness ? 'Business inquiry' : 'Send feedback';
 
   async function handleSubmit() {
-    if (!message.trim() || status === 'sending') return;
+    // The ref blocks a double tap before the 'sending' state re-renders.
+    if (!canSend || sendingRef.current) return;
+    sendingRef.current = true;
     setStatus('sending');
+    setError('');
     try {
       const res = await fetch(apiUrl('/api/feedback'), {
         method:  'POST',
@@ -61,42 +90,60 @@ export default function FeedbackScreen({
         body: JSON.stringify({
           type:       formType,
           message:    message.trim(),
-          replyTo:    replyTo.trim() || null,
+          replyTo:    email || null,
           appVersion: `${APP_VERSION}-${Platform.OS}`,
           timestamp:  new Date().toISOString(),
         }),
       });
-      if (!res.ok) throw new Error('Send failed');
+      if (!res.ok) {
+        setError(errorMessage(res.status));
+        setStatus('error');
+        return;
+      }
       setStatus('sent');
       setMessage('');
       setReplyTo('');
     } catch {
+      setError(errorMessage(null));
       setStatus('error');
+    } finally {
+      sendingRef.current = false;
     }
   }
+
+  const header = (
+    <SafeAreaView edges={['top']} style={s.header}>
+      <View style={s.headerRow}>
+        <Text style={s.title} accessibilityRole="header">{title}</Text>
+        <TouchableOpacity
+          onPress={onClose}
+          activeOpacity={0.7}
+          style={s.closeBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Ionicons name="close" size={18} color="rgba(255,255,255,0.8)" />
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
 
   if (status === 'sent') {
     return (
       <View style={s.container}>
-        <SafeAreaView edges={['top']} style={s.header}>
-          <View style={s.headerRow}>
-            <Text style={s.title}>Send feedback</Text>
-            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close" size={18} color="rgba(255,255,255,0.6)" />
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
+        {header}
         <View style={s.sentWrap}>
-          <View style={s.sentCard}>
+          <View style={s.sentCard} accessibilityLiveRegion="polite">
             <View style={s.sentIconWrap}>
               <Ionicons name="checkmark" size={28} color="#34d399" />
             </View>
-            <Text style={s.sentTitle}>Got it — thanks.</Text>
+            <Text style={s.sentTitle}>Thanks — it's on its way.</Text>
             <Text style={s.sentBody}>
-              Your message landed in my inbox. If you left an email, I'll reply within a couple days.
+              Your message went straight to my inbox. If you added an email, I'll reply there.
             </Text>
-            <TouchableOpacity onPress={() => setStatus('idle')} activeOpacity={0.7} style={{ marginTop: 24 }}>
-              <Text style={s.sentReset}>Send another →</Text>
+            <TouchableOpacity onPress={() => setStatus('idle')} activeOpacity={0.7} style={s.sentResetBtn} accessibilityRole="button">
+              <Text style={s.sentReset}>Send another</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -106,55 +153,44 @@ export default function FeedbackScreen({
 
   return (
     <View style={s.container}>
-      <SafeAreaView edges={['top']} style={s.header}>
-        <View style={s.headerRow}>
-          <View>
-            <Text style={s.title}>Send feedback</Text>
-          </View>
-          <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Ionicons name="close" size={18} color="rgba(255,255,255,0.6)" />
-          </TouchableOpacity>
-        </View>
-      </SafeAreaView>
+      {header}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
-          {/* Intro card */}
-          <View style={s.introCard}>
-            <View style={s.introIcon}>
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color={ACC} />
-            </View>
-            <Text style={s.introText}>
-              Find a bug? See wrong hours somewhere? Have an idea? Drop a note — it comes straight to me.
-            </Text>
-          </View>
+          <Text style={s.intro}>
+            {isBusiness
+              ? "Tell me about your business and what you're interested in. I'll reply by email."
+              : 'Found something wrong or have an idea? Let me know.'}
+          </Text>
 
-          {/* Type selector */}
-          <Text style={s.fieldLabel}>What's this about?</Text>
-          <View style={s.typeList}>
-            {TYPES.map(t => {
+          {/* 1. Type */}
+          <Text style={s.fieldLabel} nativeID="typeLabel">{isBusiness ? 'Inquiry type' : 'Feedback type'}</Text>
+          <View style={s.chips} accessibilityRole="radiogroup" accessibilityLabelledBy="typeLabel">
+            {types.map(t => {
               const active = t.key === formType;
               return (
                 <TouchableOpacity
                   key={t.key}
                   onPress={() => setFormType(t.key)}
                   activeOpacity={0.7}
-                  style={[s.typeRow, active && s.typeRowActive]}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: active, selected: active }}
+                  style={[s.chip, active && s.chipActive]}
                 >
-                  <View style={[s.typeRadio, active && s.typeRadioActive]} />
-                  <Text style={[s.typeLabel, active && { color: '#fff' }]}>{t.label}</Text>
+                  {active && <Ionicons name="checkmark" size={14} color={ACC} />}
+                  <Text style={[s.chipLabel, active && s.chipLabelActive]}>{t.label}</Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          {/* Message */}
+          {/* 2. Message */}
           <View style={s.fieldHeader}>
-            <Text style={s.fieldLabel}>Your message</Text>
-            <Text style={[s.charCount, remaining < 100 && { color: '#fbbf24' }]}>
-              {remaining} left
-            </Text>
+            <Text style={s.fieldLabel} nativeID="messageLabel">Your message</Text>
+            {remaining <= COUNTER_AT && (
+              <Text style={[s.charCount, remaining < 50 && { color: '#fbbf24' }]}>{remaining} characters left</Text>
+            )}
           </View>
           <TextInput
             style={s.textarea}
@@ -162,56 +198,57 @@ export default function FeedbackScreen({
             numberOfLines={6}
             value={message}
             onChangeText={t => setMessage(t.slice(0, MAX_LEN))}
-            placeholder={PLACEHOLDERS[formType]}
-            placeholderTextColor="rgba(255,255,255,0.2)"
+            placeholder={current.placeholder}
+            placeholderTextColor="rgba(255,255,255,0.4)"
             textAlignVertical="top"
+            accessibilityLabelledBy="messageLabel"
+            accessibilityLabel="Your message"
           />
 
-          {/* Reply-to */}
+          {/* 3. Email */}
           <View style={s.fieldHeader}>
-            <Text style={s.fieldLabel}>
-              Email for a reply{' '}
-              <Text style={s.fieldLabelOptional}>(optional)</Text>
+            <Text style={s.fieldLabel} nativeID="emailLabel">
+              Email <Text style={s.fieldLabelOptional}>(optional)</Text>
             </Text>
           </View>
           <TextInput
-            style={s.input}
+            style={[s.input, emailInvalid && s.inputInvalid]}
             value={replyTo}
             onChangeText={setReplyTo}
             placeholder="you@example.com"
-            placeholderTextColor="rgba(255,255,255,0.2)"
+            placeholderTextColor="rgba(255,255,255,0.4)"
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
+            autoComplete="email"
+            accessibilityLabelledBy="emailLabel"
+            accessibilityLabel="Email, optional"
           />
-          <Text style={s.inputNote}>Only used so I can write you back. Not added to any list.</Text>
+          <Text style={[s.inputNote, emailInvalid && { color: '#fda4af' }]}>
+            {emailInvalid ? 'That email address looks incomplete.' : 'Only used to respond to your message.'}
+          </Text>
 
-          {/* Error state */}
           {status === 'error' && (
-            <View style={s.errorCard}>
+            <View style={s.errorCard} accessibilityLiveRegion="polite">
               <Ionicons name="alert-circle-outline" size={16} color="#fb7185" />
-              <Text style={s.errorText}>
-                Something went wrong. Try again in a minute, or email rob@chadakoindigital.com.
-              </Text>
+              <Text style={s.errorText}>{error}</Text>
             </View>
           )}
 
-          {/* Submit */}
+          {/* 4. Send */}
           <TouchableOpacity
             onPress={handleSubmit}
             activeOpacity={0.85}
-            disabled={!message.trim() || status === 'sending'}
-            style={[s.submitBtn, (!message.trim() || status === 'sending') && s.submitBtnDisabled]}
+            disabled={!canSend}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSend, busy: status === 'sending' }}
+            style={[s.submitBtn, !canSend && s.submitBtnDisabled]}
           >
             <Text style={s.submitText}>
-              {status === 'sending' ? 'Sending…' : 'Send feedback'}
+              {status === 'sending' ? 'Sending…' : isBusiness ? 'Send inquiry' : 'Send feedback'}
             </Text>
-            {status !== 'sending' && (
-              <Ionicons name="send" size={15} color="#060e18" />
-            )}
+            {status !== 'sending' && <Ionicons name="send" size={15} color="#060e18" />}
           </TouchableOpacity>
-
-          <Text style={s.footer}>Chadakoin Now v{APP_VERSION} · Built by Chadakoin Digital</Text>
 
         </ScrollView>
       </KeyboardAvoidingView>
@@ -222,86 +259,65 @@ export default function FeedbackScreen({
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: dark.bg },
 
-  header: { paddingHorizontal: 20, paddingBottom: 16, paddingTop: 40, borderBottomWidth: 1, borderBottomColor: dark.border },
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  header: { paddingHorizontal: 20, paddingBottom: 14, paddingTop: 34, borderBottomWidth: 1, borderBottomColor: dark.border },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontFamily: 'Syne', fontSize: 24, fontWeight: '700', color: '#fff', letterSpacing: -0.5 },
   closeBtn: {
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    alignItems: 'center', justifyContent: 'center', marginTop: 4,
+    width: 36, height: 36, borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    alignItems: 'center', justifyContent: 'center',
   },
 
   content: { padding: 20, paddingBottom: 48, gap: 4 },
 
-  introCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 12,
-    backgroundColor: `rgba(${ACC_RGB},0.06)`, borderWidth: 1,
-    borderColor: `rgba(${ACC_RGB},0.15)`, borderRadius: 16,
-    padding: 14, marginBottom: 20,
-  },
-  introIcon: {
-    width: 32, height: 32, borderRadius: 10, flexShrink: 0,
-    backgroundColor: `rgba(${ACC_RGB},0.1)`, borderWidth: 1,
-    borderColor: `rgba(${ACC_RGB},0.2)`, alignItems: 'center', justifyContent: 'center',
-  },
-  introText: { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.7)', lineHeight: 20, flex: 1 },
+  intro: { fontFamily: 'Outfit', fontSize: 15, color: dark.text.primary, lineHeight: 22, marginBottom: 18 },
 
-  fieldLabel: { fontFamily: 'Outfit', fontSize: 10, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', marginBottom: 8 },
-  fieldLabelOptional: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.2)', fontWeight: '400', textTransform: 'none', letterSpacing: 0 },
-  fieldHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, marginTop: 16 },
-  charCount: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.25)' },
+  fieldLabel: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', letterSpacing: 1.2, textTransform: 'uppercase', color: dark.text.muted, marginBottom: 8 },
+  fieldLabelOptional: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted, fontWeight: '400', textTransform: 'none', letterSpacing: 0 },
+  fieldHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 0, marginTop: 18 },
+  charCount: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted, marginBottom: 8 },
 
-  typeList: { gap: 6, marginBottom: 4 },
-  typeRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingHorizontal: 14, paddingVertical: 13,
-    backgroundColor: dark.surface, borderWidth: 1, borderColor: dark.border,
-    borderRadius: 12,
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    minHeight: 40, paddingHorizontal: 14, paddingVertical: 8,
+    backgroundColor: dark.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
+    borderRadius: 20,
   },
-  typeRowActive: {
-    backgroundColor: `rgba(${ACC_RGB},0.08)`,
-    borderColor: `rgba(${ACC_RGB},0.35)`,
-  },
-  typeRadio: {
-    width: 14, height: 14, borderRadius: 7, borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  typeRadioActive: {
-    borderColor: ACC, backgroundColor: ACC,
-  },
-  typeLabel: { fontFamily: 'Outfit', fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.7)', flex: 1 },
+  chipActive: { backgroundColor: `rgba(${ACC_RGB},0.12)`, borderColor: ACC, borderWidth: 2 },
+  chipLabel: { fontFamily: 'Outfit', fontSize: 14, color: dark.text.primary },
+  chipLabelActive: { color: '#fff', fontWeight: '600' },
 
   textarea: {
-    backgroundColor: dark.surface, borderWidth: 1, borderColor: dark.border,
+    backgroundColor: dark.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
     borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12,
-    fontFamily: 'Outfit', fontSize: 14, color: '#fff',
+    fontFamily: 'Outfit', fontSize: 15, color: '#fff',
     lineHeight: 22, minHeight: 130,
   },
 
   input: {
-    backgroundColor: dark.surface, borderWidth: 1, borderColor: dark.border,
+    backgroundColor: dark.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)',
     borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13,
-    fontFamily: 'Outfit', fontSize: 14, color: '#fff',
+    fontFamily: 'Outfit', fontSize: 15, color: '#fff',
   },
-  inputNote: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.25)', marginTop: 6, lineHeight: 16 },
+  inputInvalid: { borderColor: '#fb7185' },
+  inputNote: { fontFamily: 'Outfit', fontSize: 12, color: dark.text.muted, marginTop: 6, lineHeight: 16 },
 
   errorCard: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 10,
     backgroundColor: 'rgba(251,113,133,0.08)', borderWidth: 1,
-    borderColor: 'rgba(251,113,133,0.25)', borderRadius: 12,
-    padding: 12, marginTop: 12,
+    borderColor: 'rgba(251,113,133,0.3)', borderRadius: 12,
+    padding: 12, marginTop: 14,
   },
   errorText: { fontFamily: 'Outfit', fontSize: 13, color: '#fda4af', lineHeight: 19, flex: 1 },
 
   submitBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: ACC, borderRadius: 14, paddingVertical: 16,
-    marginTop: 20,
+    backgroundColor: ACC, borderRadius: 14, minHeight: 52,
+    marginTop: 22,
   },
-  submitBtnDisabled: { opacity: 0.35 },
+  submitBtnDisabled: { opacity: 0.4 },
   submitText: { fontFamily: 'Syne', fontSize: 15, fontWeight: '700', color: '#060e18' },
-
-  footer: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.15)', textAlign: 'center', marginTop: 24 },
 
   // Sent state
   sentWrap: { flex: 1, padding: 20, justifyContent: 'center' },
@@ -317,6 +333,7 @@ const s = StyleSheet.create({
     marginBottom: 20,
   },
   sentTitle: { fontFamily: 'Syne', fontSize: 20, fontWeight: '700', color: '#fff', letterSpacing: -0.3, marginBottom: 8 },
-  sentBody: { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 20, textAlign: 'center' },
-  sentReset: { fontFamily: 'Outfit', fontSize: 13, fontWeight: '700', color: ACC },
+  sentBody: { fontFamily: 'Outfit', fontSize: 14, color: dark.text.primary, lineHeight: 21, textAlign: 'center' },
+  sentResetBtn: { marginTop: 20, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  sentReset: { fontFamily: 'Outfit', fontSize: 14, fontWeight: '700', color: ACC },
 });

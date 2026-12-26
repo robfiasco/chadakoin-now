@@ -58,8 +58,9 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackPreset, setFeedbackPreset] = useState({ type: 'business', message: '' });
 
-  function inquire(message: string) {
-    setFeedbackPreset({ type: 'business', message });
+  // Preselects the matching inquiry type in the business form.
+  function inquire(message: string, type = 'business') {
+    setFeedbackPreset({ type, message });
     setFeedbackOpen(true);
   }
 
@@ -166,7 +167,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
               <Text style={s.bullet}>{BUSINESS_STORY_CAP_NOTE} Hard cap — no exceptions, including for Founders.</Text>
             </View>
             <TouchableOpacity
-              onPress={() => inquire(`I'd like to book a Business Story (${BUSINESS_STORY_PRICE}). `)}
+              onPress={() => inquire(`I'd like to book a Business Story (${BUSINESS_STORY_PRICE}). `, 'story')}
               activeOpacity={0.85}
               style={[s.ctaBtn, { backgroundColor: acc }]}
             >
@@ -188,7 +189,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
               <Text style={s.bullet}>Placed near the top of Home, kept minimal — no coupon-style card.</Text>
             </View>
             <TouchableOpacity
-              onPress={() => inquire(`I'm interested in the Home "Presented by" sponsor slot ($${HOME_SPONSOR_MONTHLY}/mo or $${HOME_SPONSOR_ANNUAL}/yr). `)}
+              onPress={() => inquire(`I'm interested in the Home "Presented by" sponsor slot ($${HOME_SPONSOR_MONTHLY}/mo or $${HOME_SPONSOR_ANNUAL}/yr). `, 'advertise')}
               activeOpacity={0.85}
               style={[s.ctaBtn, { backgroundColor: acc }]}
             >
@@ -218,7 +219,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
               )}
             </View>
             <TouchableOpacity
-              onPress={() => inquire("I'd like to feature an upcoming event on Events. ")}
+              onPress={() => inquire("I'd like to feature an upcoming event on Events. ", 'event')}
               activeOpacity={0.85}
               style={[s.ctaBtn, { backgroundColor: acc }]}
             >

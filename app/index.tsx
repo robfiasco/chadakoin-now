@@ -1077,7 +1077,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
         <View style={styles.overlay}>
           <FeedbackScreen
             onClose={() => setSponsorFeedbackOpen(false)}
-            initialType="business"
+            initialType="advertise"
             initialMessage={'I\'m interested in the Home "Presented by" sponsor slot. '}
           />
         </View>
