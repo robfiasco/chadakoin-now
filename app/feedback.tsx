@@ -8,6 +8,7 @@ import { APP_VERSION } from '../lib/version';
 import { Ionicons } from '@expo/vector-icons';
 import { dark } from '../lib/colors';
 import { apiUrl } from '../lib/api';
+import { useHideTabBar } from '../lib/AppChrome';
 
 const ACC     = '#22d3ee';
 const ACC_RGB = '34,211,238';
@@ -69,6 +70,7 @@ export default function FeedbackScreen({
   const [status, setStatus]     = useState<Status>('idle');
   const [error, setError]       = useState('');
   const sendingRef = useRef(false);
+  useHideTabBar();
 
   const remaining = MAX_LEN - message.length;
   const email = replyTo.trim();

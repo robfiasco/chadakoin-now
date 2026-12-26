@@ -91,8 +91,14 @@ function AppLayout() {
   const { required: updateRequired, storeUrl } = useUpdateCheck();
   const { selectedStory, closeStory } = useOldJamestown();
   const [activePage, setActivePage] = useState(0);
-  const [tabBarHidden, setTabBarHidden] = useState(false);
-  const appChrome = useMemo(() => ({ setTabBarHidden }), []);
+  const [tabBarHiders, setTabBarHiders] = useState(0);
+  const tabBarHidden = tabBarHiders > 0;
+  const appChrome = useMemo(() => ({
+    hideTabBar: () => {
+      setTabBarHiders(n => n + 1);
+      return () => setTabBarHiders(n => n - 1);
+    },
+  }), []);
   const pagerRef = useRef<PagerViewHandle>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
   // Repeat web visitors skip the branded intro animation (assets are

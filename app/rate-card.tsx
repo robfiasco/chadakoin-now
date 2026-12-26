@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ThemedBackground } from '../components/ThemedBackground';
 import { useTheme } from '../lib/ThemeContext';
 import { dark } from '../lib/colors';
+import { useHideTabBar } from '../lib/AppChrome';
 import {
   FEATURED_SLOTS, FEATURED_FLAT_MONTHLY, FEATURED_ANNUAL_PRICE, FEATURED_SCARCITY_NOTE,
   PUBLIC_FEATURED_AVAILABILITY_NOTE, PAYMENT_OPTIONS_NOTE,
@@ -55,6 +56,7 @@ export default function RateCardScreen({ onClose }: { onClose: () => void }) {
   const acc = theme.acc;
   const accRGB = theme.accRGB;
 
+  useHideTabBar();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackPreset, setFeedbackPreset] = useState({ type: 'business', message: '' });
 
@@ -296,12 +298,12 @@ const s = StyleSheet.create({
 
   eyebrow: {
     fontFamily: 'Outfit', fontSize: 11, fontWeight: '700',
-    color: 'rgba(255,255,255,0.4)', letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8,
+    color: dark.text.muted, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8,
   },
   headline: { fontFamily: 'Syne', fontSize: 26, fontWeight: '700', color: '#fff', letterSpacing: -0.4 },
-  subhead: { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.5)', lineHeight: 19, marginTop: 8, marginBottom: 20 },
+  subhead: { fontFamily: 'Outfit', fontSize: 13, color: dark.text.muted, lineHeight: 19, marginTop: 8, marginBottom: 20 },
   // Pulled up under the subhead (its marginBottom), keeping the same gap before the first card.
-  paymentNote: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)', lineHeight: 17, textAlign: 'center', marginTop: -12, marginBottom: 20 },
+  paymentNote: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted, lineHeight: 17, textAlign: 'center', marginTop: -12, marginBottom: 20 },
 
   card: { borderWidth: 1, borderRadius: 18, padding: 18, marginBottom: 14, gap: 10 },
   sectionBadge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5 },
@@ -311,12 +313,12 @@ const s = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   priceMain: { fontFamily: 'Syne', fontSize: 30, fontWeight: '700', letterSpacing: -1 },
   pricePer: { fontFamily: 'Outfit', fontSize: 14, fontWeight: '400' },
-  priceSub: { fontFamily: 'Outfit', fontSize: 12, color: 'rgba(255,255,255,0.4)' },
+  priceSub: { fontFamily: 'Outfit', fontSize: 12, color: dark.text.muted },
   pricePill: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
   pricePillText: { fontFamily: 'Syne', fontSize: 13, fontWeight: '700' },
 
   bulletList: { gap: 8, marginTop: 2 },
-  bullet: { fontFamily: 'Outfit', fontSize: 12.5, color: 'rgba(255,255,255,0.55)', lineHeight: 18 },
+  bullet: { fontFamily: 'Outfit', fontSize: 12.5, color: dark.text.muted, lineHeight: 18 },
 
   ctaBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -330,7 +332,7 @@ const s = StyleSheet.create({
   addonPrices: { flexDirection: 'row', gap: 5, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' },
   addonPricePill: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
   addonPriceText: { fontFamily: 'Outfit', fontSize: 10, fontWeight: '700' },
-  addonDesc: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.45)', lineHeight: 16 },
+  addonDesc: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted, lineHeight: 16 },
 
   secondaryCta: {
     flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 6,
