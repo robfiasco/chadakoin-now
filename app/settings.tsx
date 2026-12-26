@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TouchableOpacity, Share, Switch,
+  View, Text, ScrollView, StyleSheet, TouchableOpacity, Switch,
   Platform, BackHandler, PixelRatio, LayoutChangeEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,8 +16,8 @@ import TermsOfUseScreen from './terms';
 import FeedbackScreen from './feedback';
 import { THEMES, ThemeId, DEFAULT_THEME_ID } from '../lib/themes';
 import { dark } from '../lib/colors';
-import { FeatureYourBusiness } from '../components/FeatureYourBusiness';
-import { SettingsSubpage } from '../components/settings/SettingsSubpage';
+import { BusinessScreen } from '../components/settings/BusinessScreen';
+import { shareApp } from '../lib/shareApp';
 import { ThemeStoriesScreen } from '../components/settings/ThemeStoriesScreen';
 import { MadeInJamestownScreen } from '../components/settings/MadeInJamestownScreen';
 import { CreditsScreen } from '../components/settings/CreditsScreen';
@@ -33,6 +33,8 @@ type IoniconName = keyof typeof Ionicons.glyphMap;
 type Page = 'main' | 'stories' | 'made' | 'credits' | 'business' | 'privacy' | 'terms' | 'feedback' | 'dollar' | 'rate';
 
 const VISIT_TAB = 4;
+// Inquiry types that belong to the business page, so closing the form goes back there.
+const BUSINESS_TYPES = new Set(['advertise', 'business', 'event', 'story', 'team', 'listing_update', 'business_other']);
 const GRID_GAP = 8;
 
 function Row({ icon, label, sub, onPress, external }: {
@@ -75,7 +77,8 @@ export default function SettingsScreen({ onClose, onNavigateToTab }: {
   const { theme, themeId, setThemeId } = useTheme();
   const { recycling } = useCivic();
   const [page, setPage] = useState<Page>('main');
-  const [feedbackType, setFeedbackType] = useState('general');
+  const [feedback, setFeedback] = useState({ type: 'general', message: '' });
+  const [shareNote, setShareNote] = useState('');
   const [gridWidth, setGridWidth] = useState(0);
 
   useHideTabBar(true);
@@ -123,12 +126,16 @@ export default function SettingsScreen({ onClose, onNavigateToTab }: {
     await syncParkingReminders();
   }
 
-  function share() {
-    Share.share({
-      title: 'Chadakoin Now',
-      message: "Chadakoin Now — your guide to what's happening in Jamestown, NY: https://now.chadakoindigital.com",
-      url: 'https://now.chadakoindigital.com',
-    });
+  async function share() {
+    const result = await shareApp();
+    const note = result === 'copied' ? 'Link copied' : result === 'failed' ? "Couldn't share. Try again." : '';
+    setShareNote(note);
+    if (note) setTimeout(() => setShareNote(''), 3000);
+  }
+
+  function openFeedback(type: string, message = '') {
+    setFeedback({ type, message });
+    setPage('feedback');
   }
 
   // Three columns when there's room; two on narrow screens or large text.
@@ -147,8 +154,15 @@ export default function SettingsScreen({ onClose, onNavigateToTab }: {
     page === 'credits'  ? <CreditsScreen onBack={back} /> :
     page === 'privacy'  ? <PrivacyPolicyScreen onClose={back} /> :
     page === 'terms'    ? <TermsOfUseScreen onClose={back} /> :
-    page === 'rate'     ? <RateCardScreen onClose={back} /> :
-    page === 'feedback' ? <FeedbackScreen onClose={() => { setPage('main'); setFeedbackType('general'); }} initialType={feedbackType} /> :
+    page === 'rate'     ? <RateCardScreen onClose={() => setPage('business')} /> :
+    page === 'feedback' ? (
+      <FeedbackScreen
+        key={`${feedback.type}|${feedback.message}`}
+        onClose={() => setPage(BUSINESS_TYPES.has(feedback.type) ? 'business' : 'main')}
+        initialType={feedback.type}
+        initialMessage={feedback.message}
+      />
+    ) :
     page === 'dollar'   ? (
       <DollarTrailScreen
         onClose={back}
@@ -156,13 +170,7 @@ export default function SettingsScreen({ onClose, onNavigateToTab }: {
       />
     ) :
     page === 'business' ? (
-      <SettingsSubpage title="For local businesses" onBack={back}>
-        <FeatureYourBusiness
-          defaultExpanded
-          onContact={() => { setFeedbackType('business'); setPage('feedback'); }}
-          onViewRateCard={() => setPage('rate')}
-        />
-      </SettingsSubpage>
+      <BusinessScreen onBack={back} onInquire={openFeedback} onRateCard={() => setPage('rate')} />
     ) : null;
 
   return (
@@ -243,8 +251,8 @@ export default function SettingsScreen({ onClose, onNavigateToTab }: {
 
           {/* ── App & Support ──────────────────────────────── */}
           <Group title="App & Support">
-            <Row icon="share-outline" label="Share this app" onPress={share} />
-            <Row icon="chatbubble-outline" label="Send feedback" onPress={() => setPage('feedback')} />
+            <Row icon="share-outline" label="Share this app" sub={shareNote || undefined} onPress={share} />
+            <Row icon="chatbubble-outline" label="Send feedback" onPress={() => openFeedback('general')} />
             <Row icon="play-circle-outline" label="App walkthrough" onPress={() => onboardingResetRef.reset()} />
             {Platform.OS !== 'web' && (
               <View style={styles.notifRow}>
