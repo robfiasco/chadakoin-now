@@ -27,9 +27,9 @@ type Stop = {
 // How money can keep circulating locally.
 const STOPS: Stop[] = [
   {
-    name: 'Good Neighbors Bookstore',
-    icon: 'book-outline',
-    action: 'You buy a book downtown',
+    name: 'BioDome Project',
+    icon: 'flower-outline',
+    action: 'You buy a Chautauqua Lake mug on Pine Street',
     detail: 'Part of what you spend pays local staff and helps an independent shop stay open.',
   },
   {
