@@ -46,7 +46,7 @@ export function FeatureYourBusiness({
       </TouchableOpacity>
 
       {!expanded && (
-        <Text style={[s.collapsedHint, { color: `rgba(${accRGB},0.5)` }]}>
+        <Text style={[s.collapsedHint, { color: dark.text.muted }]}>
           Reach locals and visitors where they're already looking. Tap to learn more.
         </Text>
       )}
@@ -57,7 +57,7 @@ export function FeatureYourBusiness({
       </Text>
 
       {/* ── Mock listing preview ── */}
-      <Text style={[s.subLabel, { color: `rgba(${accRGB},0.4)` }]}>WHAT IT LOOKS LIKE</Text>
+      <Text style={[s.subLabel, { color: dark.text.muted }]}>WHAT IT LOOKS LIKE</Text>
       <View style={s.mockCard}>
         {/* Mock image header */}
         <View style={s.mockImg}>
@@ -101,7 +101,7 @@ export function FeatureYourBusiness({
       </View>
 
       {/* ── What's included ── */}
-      <Text style={[s.subLabel, { color: `rgba(${accRGB},0.4)`, marginTop: 16 }]}>WHAT'S INCLUDED</Text>
+      <Text style={[s.subLabel, { color: dark.text.muted, marginTop: 16 }]}>WHAT'S INCLUDED</Text>
       <View style={[s.includesList, { borderColor: `rgba(${accRGB},0.1)` }]}>
         {INCLUDES.map((item, i) => (
           <View key={i}>
@@ -137,10 +137,10 @@ export function FeatureYourBusiness({
       </TouchableOpacity>
 
       {/* ── Waitlist note ── */}
-      <Text style={[s.waitlistNote, { color: `rgba(${accRGB},0.45)` }]}>
+      <Text style={[s.waitlistNote, { color: dark.text.muted }]}>
         {FEATURED_WAITLIST_NOTE}
       </Text>
-      <Text style={[s.waitlistNote, { color: `rgba(${accRGB},0.45)`, marginTop: 4 }]}>
+      <Text style={[s.waitlistNote, { color: dark.text.muted, marginTop: 4 }]}>
         {PAYMENT_OPTIONS_NOTE}
       </Text>
 
@@ -154,7 +154,7 @@ export function FeatureYourBusiness({
 
       {/* ── Secondary CTA ── */}
       <View style={s.secondaryCta}>
-        <Text style={[s.secondaryCtaLabel, { color: `rgba(${accRGB},0.55)` }]}>Not ready for a featured slot?</Text>
+        <Text style={[s.secondaryCtaLabel, { color: dark.text.muted }]}>Not ready for a featured slot?</Text>
         <TouchableOpacity
           onPress={onContact}
           activeOpacity={0.75}
@@ -241,9 +241,9 @@ const s = StyleSheet.create({
   mockBody: { padding: 12, gap: 8 },
   mockName: { fontFamily: 'DMSans_700Bold', fontSize: 15, color: '#fff', letterSpacing: -0.2 },
   mockAddrRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  mockAddr: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.35)' },
+  mockAddr: { fontFamily: 'Outfit', fontSize: 10, color: dark.text.muted },
   mockDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginVertical: 2 },
-  mockQuote: { fontFamily: 'Outfit', fontSize: 10, fontStyle: 'italic', color: 'rgba(255,255,255,0.4)', lineHeight: 15 },
+  mockQuote: { fontFamily: 'Outfit', fontSize: 10, fontStyle: 'italic', color: dark.text.muted, lineHeight: 15 },
   mockLinks: { flexDirection: 'row', gap: 8 },
   mockLinkBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
@@ -282,7 +282,7 @@ const s = StyleSheet.create({
   annualRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, justifyContent: 'center', flexWrap: 'wrap' },
   annualPrice: { fontFamily: 'Syne', fontSize: 16, fontWeight: '700' },
   annualPer: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '400' },
-  annualNote: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)' },
+  annualNote: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted },
 
   // ── Button ──
   ctaBtn: {

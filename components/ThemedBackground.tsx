@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../lib/ThemeContext';
 
@@ -20,6 +20,8 @@ function Orb({ color, width, height, top, bottom, left, right, duration, delay =
   const drift = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    // Orbs stay still when the system asks for reduced motion.
+    let stopped = false;
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(drift, {
@@ -37,8 +39,10 @@ function Orb({ color, width, height, top, bottom, left, right, duration, delay =
         }),
       ])
     );
-    anim.start();
-    return () => anim.stop();
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(reduce => { if (!reduce && !stopped) anim.start(); })
+      .catch(() => { if (!stopped) anim.start(); });
+    return () => { stopped = true; anim.stop(); };
   }, []);
 
   const tx = drift.interpolate({ inputRange: [0, 1], outputRange: reverse ? [14, 0] : [0, 14] });
