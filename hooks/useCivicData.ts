@@ -159,7 +159,7 @@ const FEEDS = {
   wgrzWNY:         'https://www.wgrz.com/feeds/syndication/rss/news/local/wny',
   wgrzSouthernTier: 'https://www.wgrz.com/feeds/syndication/rss/news/local/southern-tier',
   wnyNewsNow:      'https://wnynewsnow.com/category/jamestown/feed/',
-  // WRFA-down fallback — Media One Radio Group daily Jamestown/Chautauqua roundups
+  // WRFA-down fallback — WJTN daily Jamestown/Chautauqua roundups
   wjtn: 'https://wjtn.com/news-and-closings/local-news-headlines/feed.xml',
   library: 'https://prendergastlibrary.org/feed/',
   lotd: 'https://rss.libsyn.com/shows/66268/destinations/266592.xml',

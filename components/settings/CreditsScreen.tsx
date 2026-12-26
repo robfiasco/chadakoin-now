@@ -8,7 +8,7 @@ import { SettingsSubpage, subpageText } from './SettingsSubpage';
 // supplements in-context attribution; it doesn't replace it (Apple Weather
 // stays on the Home weather card).
 const GROUPS: { title: string; items: string[] }[] = [
-  { title: 'Local news', items: ['WRFA-LP', 'WGRZ', 'WNY News Now', 'WJTN (Media One Radio Group)', 'City of Jamestown news'] },
+  { title: 'Local news', items: ['WRFA-LP', 'WGRZ', 'WNY News Now', 'WJTN', 'City of Jamestown news'] },
   { title: 'City and municipal information', items: ['City of Jamestown, including meeting calendar and public works updates', 'Jamestown Board of Public Utilities (BPU)', 'Chautauqua County'] },
   { title: 'Weather', items: ['Apple Weather', 'National Weather Service'] },
   { title: 'Sports', items: ['NHL (Buffalo Sabres)', 'MLB Stats API', 'ESPN', 'JCC Jayhawks'] },
