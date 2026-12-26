@@ -1,3 +1,5 @@
+import Constants from 'expo-constants';
+
 // Plain X.Y.Z comparison — no need for a semver dependency for app.json's
 // simple version strings.
 export function isVersionBelow(current: string, minimum: string): boolean {
@@ -11,3 +13,8 @@ export function isVersionBelow(current: string, minimum: string): boolean {
   }
   return false;
 }
+
+// The one place screens read the app's version. It comes from app.json's
+// "version" (baked into each native build and the web export), so bump it
+// there and the Settings footer and feedback messages follow.
+export const APP_VERSION: string = Constants.expoConfig?.version ?? 'unknown';

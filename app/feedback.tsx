@@ -4,7 +4,7 @@ import {
   TextInput, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Constants from 'expo-constants';
+import { APP_VERSION } from '../lib/version';
 import { Ionicons } from '@expo/vector-icons';
 import { dark } from '../lib/colors';
 import { apiUrl } from '../lib/api';
@@ -62,7 +62,7 @@ export default function FeedbackScreen({
           type:       formType,
           message:    message.trim(),
           replyTo:    replyTo.trim() || null,
-          appVersion: `${Constants.expoConfig?.version ?? 'unknown'}-${Platform.OS}`,
+          appVersion: `${APP_VERSION}-${Platform.OS}`,
           timestamp:  new Date().toISOString(),
         }),
       });
@@ -191,7 +191,7 @@ export default function FeedbackScreen({
             <View style={s.errorCard}>
               <Ionicons name="alert-circle-outline" size={16} color="#fb7185" />
               <Text style={s.errorText}>
-                Something went wrong. Try again in a minute, or reach us directly at rob@robfiasco.dev.
+                Something went wrong. Try again in a minute, or email rob@chadakoindigital.com.
               </Text>
             </View>
           )}
@@ -211,7 +211,7 @@ export default function FeedbackScreen({
             )}
           </TouchableOpacity>
 
-          <Text style={s.footer}>Chadakoin Now v1.0.2 · Built by Chadakoin Digital</Text>
+          <Text style={s.footer}>Chadakoin Now v{APP_VERSION} · Built by Chadakoin Digital</Text>
 
         </ScrollView>
       </KeyboardAvoidingView>

@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import Constants from 'expo-constants';
+import { APP_VERSION } from '../lib/version';
 import {
   View, Text, ScrollView, StyleSheet,
   TouchableOpacity, Animated, Easing, Share, Switch, Platform,
@@ -30,7 +30,7 @@ const ABOUT_ROWS: { id: string; label: string; icon: IoniconName }[] = [
   { id: 'share',       label: 'Share this app',  icon: 'share-outline'         },
   { id: 'feedback',    label: 'Send feedback',   icon: 'chatbubble-outline'    },
   { id: 'dollartrail', label: 'The Dollar Trail', icon: 'footsteps-outline'    },
-  { id: 'intro',       label: 'Onboarding',      icon: 'play-circle-outline'   },
+  { id: 'intro',       label: 'App walkthrough', icon: 'play-circle-outline'   },
   { id: 'privacy',     label: 'Privacy policy',  icon: 'shield-outline'        },
   { id: 'terms',       label: 'Terms of use',    icon: 'document-text-outline' },
 ];
@@ -251,7 +251,7 @@ export default function SettingsScreen({ onClose }: { onClose?: () => void }) {
           onViewRateCard={() => setRateCardOpen(true)}
         />
 
-        <Text style={styles.footer}>v{Constants.expoConfig?.version ?? '1.1.0'} · Built by Chadakoin Digital in Jamestown, NY</Text>
+        <Text style={styles.footer}>Chadakoin Now · v{APP_VERSION} · Built by Chadakoin Digital in Jamestown, NY</Text>
         <Text style={styles.sources}>Data sources: Sabres via NHL · JCC via jccjayhawks.com · MLB via MLB Stats API · Weather via Apple WeatherKit</Text>
       </ScrollView>
 
