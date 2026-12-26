@@ -106,11 +106,14 @@ function AppLayout() {
     }).catch(() => setShowOnboarding(false));
   }, []);
 
-  function handleOnboardingDone(dontShowAgain: boolean) {
-    if (dontShowAgain) {
-      AsyncStorage.setItem(ONBOARDING_KEY, 'true').catch(() => {});
-    }
+  // Replaying from Settings never clears the flag, and finishing or skipping
+  // the first-run walkthrough marks it seen, so it shows once on its own.
+  const [onboardingReplay, setOnboardingReplay] = useState(false);
+
+  function handleOnboardingDone() {
+    AsyncStorage.setItem(ONBOARDING_KEY, 'true').catch(() => {});
     setShowOnboarding(false);
+    setOnboardingReplay(false);
   }
 
   const goToPage = (index: number) => {
@@ -118,7 +121,7 @@ function AppLayout() {
   };
 
   onboardingResetRef.reset = () => {
-    AsyncStorage.removeItem(ONBOARDING_KEY).catch(() => {});
+    setOnboardingReplay(true);
     setShowOnboarding(true);
   };
 
@@ -220,7 +223,7 @@ function AppLayout() {
       {/* Onboarding overlay — waits for loading screen to finish first */}
       {!showLoading && !updateRequired && showOnboarding === true && (
         <View style={[StyleSheet.absoluteFillObject, { zIndex: 1000 }]}>
-          <OnboardingScreen onDone={handleOnboardingDone} />
+          <OnboardingScreen onDone={handleOnboardingDone} replay={onboardingReplay} />
         </View>
       )}
 

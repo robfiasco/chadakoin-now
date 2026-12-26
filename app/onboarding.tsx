@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Switch,
+  View, Text, StyleSheet, TouchableOpacity,
   Animated, LayoutChangeEvent, ImageBackground, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,12 +37,12 @@ const LOCAL_SLIDES: Slide[] = [
     role: 'local', icon: 'home-outline', roleLabel: 'FOR LOCALS',
     titlePrefix: 'Your city, always ',
     titleAccent: 'current.',
-    body: 'Everything Jamestown — one place, always up to date.',
+    body: 'Local news, services and events in one place.',
     cards: [
       { label: 'Weather',   desc: 'Forecast on your Home screen' },
       { label: 'Recycling', desc: "See what's getting picked up this week" },
       { label: 'News',      desc: 'Local outlets & feeds' },
-      { label: 'Sports',    desc: 'Sabres, Jayhawks, MLB & more' },
+      { label: 'Sports',    desc: 'Sabres, Bills, Tarp Skunks, Jayhawks & MLB' },
       { label: 'Events',    desc: "What's happening now", wide: true },
     ],
   },
@@ -52,11 +52,12 @@ const LOCAL_SLIDES: Slide[] = [
     titleAccent: 'lives here.',
     body: "I got tired of opening five apps just to know what was going on. So I built the one I wanted.",
     cards: [
-      { label: 'City services', desc: 'Info & contacts in Settings' },
+      { label: 'City services', desc: 'On Home, under More city services' },
       { label: 'Feedback',      desc: 'Goes straight to me' },
       // Not "no ads": Sports/Events/Visit each carry a slot local businesses
-      // can pay to appear in, so claiming an ad-free app would be untrue.
-      { label: 'Free',          desc: 'No account. No tracking. Only local businesses.', wide: true },
+      // can pay to appear in. Not "no tracking": the web version counts
+      // visits with cookieless analytics (see the privacy policy).
+      { label: 'Free',          desc: 'No account. No ad trackers. Sponsors are local businesses.', wide: true },
     ],
   },
 ];
@@ -66,7 +67,7 @@ const VISITOR_SLIDES: Slide[] = [
     role: 'visitor', icon: 'airplane-outline', roleLabel: 'VISITING',
     titlePrefix: 'Welcome to ',
     titleAccent: 'Jamestown.',
-    body: "The best of WNY's most underrated city, curated for your visit.",
+    body: 'Places to eat, visit and explore while you are here.',
     cards: [
       { label: 'Food & drink', desc: 'Where locals actually eat' },
       { label: 'Events',       desc: "What's on while you're here" },
@@ -78,7 +79,7 @@ const VISITOR_SLIDES: Slide[] = [
     role: 'visitor', icon: 'map-outline', roleLabel: 'VISITING',
     titlePrefix: 'Curated, not ',
     titleAccent: 'algorithmic.',
-    body: "The Visit tab is places I'd actually send a friend. Filtered by what you're looking for. Hope you love it here.",
+    body: "The Visit tab is places I'd actually send a friend, filtered by what you're looking for.",
     cards: [
       { label: 'Visit tab',         desc: 'Filtered by category' },
       { label: 'No account needed', desc: 'Just open and explore', wide: true },
@@ -86,13 +87,14 @@ const VISITOR_SLIDES: Slide[] = [
   },
 ];
 
-interface Props { onDone: (dontShowAgain: boolean) => void; }
+// Finishing, skipping or closing all end the walkthrough the same way; the
+// layout marks it seen, so it never reappears on its own after the first time.
+interface Props { onDone: () => void; replay?: boolean; }
 
-export default function OnboardingScreen({ onDone }: Props) {
+export default function OnboardingScreen({ onDone, replay = false }: Props) {
   const [role, setRole]               = useState<Role | null>(null);
   const [pickerVisible, setPickerVisible] = useState(true);
   const [slide, setSlide]             = useState(0);
-  const [dontShow, setDontShow]       = useState(true);
   const [containerWidth, setContainerWidth] = useState(0);
   const slideAnim = useRef(new Animated.Value(0)).current;
   const pickerAnim = useRef(new Animated.Value(1)).current;
@@ -132,7 +134,7 @@ export default function OnboardingScreen({ onDone }: Props) {
         duration: 260, useNativeDriver: Platform.OS !== 'web',
       }).start(() => setSlide(slide + 1));
     } else {
-      onDone(dontShow);
+      onDone();
     }
   }
 
@@ -200,26 +202,20 @@ export default function OnboardingScreen({ onDone }: Props) {
                 ]} />
               ))}
             </View>
-            {isLast && (
-              <View style={styles.toggleRow}>
-                <Text style={styles.toggleLabel}>Don't show this again</Text>
-                <Switch
-                  value={dontShow} onValueChange={setDontShow}
-                  trackColor={{ false: 'rgba(255,255,255,0.08)', true: `${accent}70` }}
-                  thumbColor={dontShow ? accent : 'rgba(255,255,255,0.3)'}
-                />
-              </View>
-            )}
             <View style={styles.btnRow}>
-              <TouchableOpacity onPress={goBack} activeOpacity={0.7} style={styles.backBtn}>
+              <TouchableOpacity onPress={goBack} activeOpacity={0.7} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back">
                 <Ionicons name="arrow-back" size={18} color="rgba(255,255,255,0.5)" />
               </TouchableOpacity>
-              <TouchableOpacity onPress={goNext} activeOpacity={0.85} style={[styles.nextBtn, { backgroundColor: accent }]}>
-                <Text style={styles.nextBtnText}>{isLast ? 'Got it' : 'Next'}</Text>
+              <TouchableOpacity onPress={goNext} activeOpacity={0.85} style={[styles.nextBtn, { backgroundColor: accent }]} accessibilityRole="button">
+                <Text style={styles.nextBtnText}>{isLast ? 'Start exploring' : 'Next'}</Text>
                 <Ionicons name={isLast ? 'checkmark' : 'arrow-forward'} size={16} color={dark.bg} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.footer}>Chadakoin Now · Built in Jamestown, NY</Text>
+            {!isLast && (
+              <TouchableOpacity onPress={onDone} activeOpacity={0.6} style={styles.skipBtn} accessibilityRole="button">
+                <Text style={styles.skipText}>{replay ? 'Close walkthrough' : 'Skip'}</Text>
+              </TouchableOpacity>
+            )}
           </SafeAreaView>
         </View>
       )}
@@ -244,7 +240,7 @@ export default function OnboardingScreen({ onDone }: Props) {
               <Text style={styles.pickerHeadline}>
                 {'Welcome to\nJamestown, New York.'}
               </Text>
-              <Text style={styles.pickerBody}>Let's tailor your view of the city.</Text>
+              <Text style={styles.pickerBody}>Pick one for a quick tour of the app.</Text>
 
               <View style={styles.pickerRows}>
                 <TouchableOpacity activeOpacity={0.8} onPress={() => pickRole('local')} style={styles.roleRow}>
@@ -252,8 +248,8 @@ export default function OnboardingScreen({ onDone }: Props) {
                     <Ionicons name="home-outline" size={18} color={ACC} />
                   </View>
                   <View style={styles.roleRowText}>
-                    <Text style={styles.roleRowLabel}>I live in Jamestown</Text>
-                    <Text style={styles.roleRowSub}>Daily local feed</Text>
+                    <Text style={styles.roleRowLabel}>I live in the area</Text>
+                    <Text style={styles.roleRowSub}>Local news, services & events</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.25)" />
                 </TouchableOpacity>
@@ -265,16 +261,16 @@ export default function OnboardingScreen({ onDone }: Props) {
                     <Ionicons name="airplane-outline" size={18} color={GOLD} />
                   </View>
                   <View style={styles.roleRowText}>
-                    <Text style={styles.roleRowLabel}>I'm just visiting</Text>
-                    <Text style={styles.roleRowSub}>Must-do highlights</Text>
+                    <Text style={styles.roleRowLabel}>I'm visiting</Text>
+                    <Text style={styles.roleRowSub}>Places to eat, visit & explore</Text>
                   </View>
                   <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.25)" />
                 </TouchableOpacity>
               </View>
             </View>
 
-            <TouchableOpacity onPress={() => onDone(false)} activeOpacity={0.6} style={styles.skipBtn}>
-              <Text style={styles.skipText}>Skip setup</Text>
+            <TouchableOpacity onPress={onDone} activeOpacity={0.6} style={styles.skipBtn} accessibilityRole="button">
+              <Text style={styles.skipText}>{replay ? 'Close walkthrough' : 'Skip setup'}</Text>
             </TouchableOpacity>
           </SafeAreaView>
         </Animated.View>
@@ -330,8 +326,8 @@ const styles = StyleSheet.create({
   roleRowText: { flex: 1 },
   roleRowLabel: { fontFamily: 'DMSans_600SemiBold', fontSize: 15, color: '#fff', marginBottom: 2 },
   roleRowSub: { fontFamily: 'DMSans_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.4)' },
-  skipBtn: { alignSelf: 'center', paddingVertical: 8 },
-  skipText: { fontFamily: 'DMSans_400Regular', fontSize: 13, color: 'rgba(255,255,255,0.3)' },
+  skipBtn: { alignSelf: 'center', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
+  skipText: { fontFamily: 'DMSans_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.7)', textDecorationLine: 'underline' },
 
   // ── Slides ───────────────────────────────────────────────
   strip: { flex: 1, flexDirection: 'row' },
@@ -368,8 +364,6 @@ const styles = StyleSheet.create({
   },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center' },
   dot:  { height: 6, borderRadius: 3 },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toggleLabel: { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.5)' },
   btnRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   backBtn: {
     width: 44, height: 44, borderRadius: 22,
@@ -382,8 +376,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
   nextBtnText: { fontFamily: 'Syne', fontSize: 15, fontWeight: '700', color: dark.bg },
-  footer: {
-    fontFamily: 'Outfit', fontSize: 10, textAlign: 'center',
-    color: 'rgba(255,255,255,0.12)', paddingBottom: 4,
-  },
 });
