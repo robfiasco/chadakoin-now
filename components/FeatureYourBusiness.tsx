@@ -61,7 +61,11 @@ export function FeatureYourBusiness({
       <View style={s.mockCard}>
         {/* Mock image header */}
         <View style={s.mockImg}>
-          <View style={s.mockImgInner} />
+          {/* Stands in for the photo the business chooses */}
+          <View style={s.mockImgInner} accessibilityLabel="Your photo goes here">
+            <Ionicons name="image-outline" size={26} color={dark.text.muted} />
+            <Text style={s.mockImgText}>Your photo here</Text>
+          </View>
           <View style={s.mockBadgeRow}>
             <View style={s.mockCatPill}>
               <Text style={s.mockCatText}>CATEGORY</Text>
@@ -205,13 +209,15 @@ const s = StyleSheet.create({
     backgroundColor: dark.surface,
   },
   mockImg: {
-    height: 90, backgroundColor: '#1a2332',
+    height: 120, backgroundColor: '#1a2332',
     position: 'relative', justifyContent: 'flex-end',
   },
   mockImgInner: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(100,120,150,0.15)',
+    alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 22,
   },
+  mockImgText: { fontFamily: 'Outfit', fontSize: 12, color: dark.text.muted, letterSpacing: 0.4 },
   mockBadgeRow: {
     position: 'absolute', top: 8, left: 10,
     flexDirection: 'row', gap: 5,
