@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import PagerView, { PagerViewHandle } from '../components/PagerViewCompat';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,7 @@ import { AddToHomeScreen } from '../components/AddToHomeScreen';
 import { UpdateRequiredScreen } from '../components/UpdateRequiredScreen';
 import { useUpdateCheck } from '../lib/useUpdateCheck';
 import { onboardingResetRef } from '../lib/onboardingReset';
+import { AppChromeProvider } from '../lib/AppChrome';
 import { LinearGradient } from 'expo-linear-gradient';
 import OnboardingScreen from './onboarding';
 
@@ -90,6 +91,8 @@ function AppLayout() {
   const { required: updateRequired, storeUrl } = useUpdateCheck();
   const { selectedStory, closeStory } = useOldJamestown();
   const [activePage, setActivePage] = useState(0);
+  const [tabBarHidden, setTabBarHidden] = useState(false);
+  const appChrome = useMemo(() => ({ setTabBarHidden }), []);
   const pagerRef = useRef<PagerViewHandle>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
   // Repeat web visitors skip the branded intro animation (assets are
@@ -126,6 +129,7 @@ function AppLayout() {
   };
 
   return (
+    <AppChromeProvider value={appChrome}>
     <View style={{ flex: 1 }}>
       <PagerView
         ref={pagerRef}
@@ -141,7 +145,8 @@ function AppLayout() {
         <View key="visit"  style={{ flex: 1 }}><VisitScreen /></View>
       </PagerView>
 
-      <View>
+      {/* Hidden while Settings is open so it never covers Settings' footer */}
+      <View style={tabBarHidden ? { display: 'none' } : undefined}>
         {/* Now-playing banner — appears above the tab bar when CDIR is active (not on Home) */}
         <NowPlayingBar activePage={activePage} />
 
@@ -228,7 +233,7 @@ function AppLayout() {
       )}
 
       {/* PWA install banner — floats above tab bar, shown after loading */}
-      {!showLoading && !updateRequired && <AddToHomeScreen />}
+      {!showLoading && !updateRequired && !tabBarHidden && <AddToHomeScreen />}
 
       {/* Old Jamestown story detail — opened from either the Home card or
           the News archive list, so it's rendered once here rather than
@@ -239,6 +244,7 @@ function AppLayout() {
         </View>
       )}
     </View>
+    </AppChromeProvider>
   );
 }
 
