@@ -183,7 +183,7 @@ export const THEMES: Theme[] = [
     id: 'lake',
     label: 'Lake Effect',
     sub: 'Snowbelt, Erie side',
-    description: 'Jamestown sits in the snow belt east of Lake Erie and is one of the snowiest mid-size cities in the United States. Lake-effect storms roll in from November through March, dropping two or three feet overnight in narrow bands that hit Jamestown and nowhere else. Ask a Jamestowner about winter and watch their eyes go somewhere distant.',
+    description: 'Jamestown sits in the snow belt east of Lake Erie and is one of the snowiest mid-size cities in the United States. Lake-effect storms roll in from November through March in narrow bands that can bury Jamestown under two or three feet overnight while nearby towns stay nearly dry. Ask a Jamestowner about winter and watch their eyes go somewhere distant.',
     swatchColor: '#b8d8f0',
     bg: '#060a10',
     acc: '#c8dff0',
