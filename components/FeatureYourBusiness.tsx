@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../lib/ThemeContext';
 import { dark } from '../lib/colors';
@@ -8,6 +8,10 @@ import {
   FEATURED_ANNUAL_PRICE, FEATURED_ANNUAL_NOTE, FEATURED_WAITLIST_NOTE, FEATURED_SCARCITY_NOTE,
   PAYMENT_OPTIONS_NOTE,
 } from '../lib/adPricing';
+
+// Sample photo for the preview: the downtown art alley, already bundled for the
+// walkthrough (native) with a small copy for the web, and not a real business.
+const SAMPLE_PHOTO = Platform.OS === 'web' ? { uri: '/featured-sample.jpg' } : require('../assets/alley.jpg');
 
 // Paid visibility, stated plainly. Editor's Picks are separate and never for sale.
 const INCLUDES = [
@@ -61,10 +65,12 @@ export function FeatureYourBusiness({
       <View style={s.mockCard}>
         {/* Mock image header */}
         <View style={s.mockImg}>
-          {/* Stands in for the photo the business chooses */}
-          <View style={s.mockImgInner} accessibilityLabel="Your photo goes here">
-            <Ionicons name="image-outline" size={26} color={dark.text.muted} />
-            <Text style={s.mockImgText}>Your photo here</Text>
+          {/* Example photo; the business supplies its own */}
+          <Image source={SAMPLE_PHOTO} style={s.mockPhoto} resizeMode="cover" accessibilityLabel="Example photo. Your own photo goes here." />
+          <View style={s.mockPhotoShade} />
+          <View style={s.mockPhotoTag}>
+            <Ionicons name="image-outline" size={11} color="#fff" />
+            <Text style={s.mockPhotoTagText}>Your photo here</Text>
           </View>
           <View style={s.mockBadgeRow}>
             <View style={s.mockCatPill}>
@@ -212,12 +218,16 @@ const s = StyleSheet.create({
     height: 120, backgroundColor: '#1a2332',
     position: 'relative', justifyContent: 'flex-end',
   },
-  mockImgInner: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(100,120,150,0.15)',
-    alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 22,
+  mockPhoto: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  // Keeps the badges readable over a bright photo
+  mockPhotoShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.25)' },
+  mockPhotoTag: {
+    position: 'absolute', bottom: 8, right: 10,
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.6)',
   },
-  mockImgText: { fontFamily: 'Outfit', fontSize: 12, color: dark.text.muted, letterSpacing: 0.4 },
+  mockPhotoTagText: { fontFamily: 'Outfit', fontSize: 10, fontWeight: '600', color: '#fff', letterSpacing: 0.3 },
   mockBadgeRow: {
     position: 'absolute', top: 8, left: 10,
     flexDirection: 'row', gap: 5,
