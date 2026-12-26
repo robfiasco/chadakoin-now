@@ -22,6 +22,11 @@ const TYPE_LABELS = {
   business:   'Featured Placement inquiry',
   event:      'Event Boost inquiry',
   team:       'Featured Team inquiry',
+  // Business inquiry form (Dec 2026). The keys above stay for older builds.
+  advertise:      'Advertising or sponsorship inquiry',
+  story:          'Business Story inquiry',
+  listing_update: 'Business information update',
+  business_other: 'Other business inquiry',
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
