@@ -22,14 +22,16 @@ const INCLUDES = [
 export function FeatureYourBusiness({
   onContact,
   onViewRateCard,
+  defaultExpanded = false,
 }: {
   onContact?: () => void;
   onViewRateCard?: () => void;
+  defaultExpanded?: boolean;
 }) {
   const { theme } = useTheme();
   const acc = theme.acc;
   const accRGB = theme.accRGB;
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   return (
     <View style={[s.container, { borderColor: `rgba(${accRGB},0.18)`, backgroundColor: `rgba(${accRGB},0.04)` }]}>

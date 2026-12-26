@@ -1069,7 +1069,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
 
       {settingsOpen && (
         <View style={styles.overlay}>
-          <SettingsScreen onClose={() => setSettingsOpen(false)} />
+          <SettingsScreen onClose={() => setSettingsOpen(false)} onNavigateToTab={(i) => { setSettingsOpen(false); onNavigateToTab?.(i); }} />
         </View>
       )}
 

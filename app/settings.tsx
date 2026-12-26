@@ -1,8 +1,7 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { APP_VERSION } from '../lib/version';
+import React, { useState, useEffect } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet,
-  TouchableOpacity, Animated, Easing, Share, Switch, Platform,
+  View, Text, ScrollView, StyleSheet, TouchableOpacity, Share, Switch,
+  Platform, BackHandler, PixelRatio, LayoutChangeEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,12 +9,18 @@ import { onboardingResetRef } from '../lib/onboardingReset';
 import { ThemedBackground } from '../components/ThemedBackground';
 import { useTheme } from '../lib/ThemeContext';
 import { useCivic } from '../lib/CivicDataContext';
+import { useHideTabBar } from '../lib/AppChrome';
+import { APP_VERSION } from '../lib/version';
 import PrivacyPolicyScreen from './privacy';
 import TermsOfUseScreen from './terms';
 import FeedbackScreen from './feedback';
-import { THEMES, Theme, ThemeId } from '../lib/themes';
+import { THEMES, ThemeId, DEFAULT_THEME_ID } from '../lib/themes';
 import { dark } from '../lib/colors';
 import { FeatureYourBusiness } from '../components/FeatureYourBusiness';
+import { SettingsSubpage } from '../components/settings/SettingsSubpage';
+import { ThemeStoriesScreen } from '../components/settings/ThemeStoriesScreen';
+import { MadeInJamestownScreen } from '../components/settings/MadeInJamestownScreen';
+import { CreditsScreen } from '../components/settings/CreditsScreen';
 import DollarTrailScreen from './dollar-trail';
 import RateCardScreen from './rate-card';
 import {
@@ -24,26 +29,66 @@ import {
   RECYCLING_PREF_KEY, PARKING_PREF_KEY,
 } from '../lib/reminders';
 
-
 type IoniconName = keyof typeof Ionicons.glyphMap;
-const ABOUT_ROWS: { id: string; label: string; icon: IoniconName }[] = [
-  { id: 'share',       label: 'Share this app',  icon: 'share-outline'         },
-  { id: 'feedback',    label: 'Send feedback',   icon: 'chatbubble-outline'    },
-  { id: 'dollartrail', label: 'The Dollar Trail', icon: 'footsteps-outline'    },
-  { id: 'intro',       label: 'App walkthrough', icon: 'play-circle-outline'   },
-  { id: 'privacy',     label: 'Privacy policy',  icon: 'shield-outline'        },
-  { id: 'terms',       label: 'Terms of use',    icon: 'document-text-outline' },
-];
+type Page = 'main' | 'stories' | 'made' | 'credits' | 'business' | 'privacy' | 'terms' | 'feedback' | 'dollar' | 'rate';
 
-export default function SettingsScreen({ onClose }: { onClose?: () => void }) {
+const VISIT_TAB = 4;
+const GRID_GAP = 8;
+
+function Row({ icon, label, sub, onPress, external }: {
+  icon: IoniconName; label: string; sub?: string; onPress: () => void; external?: boolean;
+}) {
+  const { theme } = useTheme();
+  return (
+    <TouchableOpacity activeOpacity={0.7} style={styles.row} onPress={onPress} accessibilityRole="button" accessibilityHint={sub}>
+      <Ionicons name={icon} size={18} color={theme.acc} />
+      <View style={styles.rowText}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {sub ? <Text style={styles.rowSub}>{sub}</Text> : null}
+      </View>
+      <Ionicons name={external ? 'open-outline' : 'chevron-forward'} size={16} color={dark.text.muted} />
+    </TouchableOpacity>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const items = React.Children.toArray(children).filter(Boolean);
+  return (
+    <View>
+      <Text style={styles.sectionLabel} accessibilityRole="header">{title}</Text>
+      <View style={styles.card}>
+        {items.map((child, i) => (
+          <View key={i}>
+            {i > 0 && <View style={styles.rowDivider} />}
+            {child}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export default function SettingsScreen({ onClose, onNavigateToTab }: {
+  onClose?: () => void;
+  onNavigateToTab?: (index: number) => void;
+}) {
   const { theme, themeId, setThemeId } = useTheme();
   const { recycling } = useCivic();
-  const [privacyOpen, setPrivacyOpen] = useState(false);
-  const [termsOpen, setTermsOpen] = useState(false);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [page, setPage] = useState<Page>('main');
   const [feedbackType, setFeedbackType] = useState('general');
-  const [dollarTrailOpen, setDollarTrailOpen] = useState(false);
-  const [rateCardOpen, setRateCardOpen] = useState(false);
+  const [gridWidth, setGridWidth] = useState(0);
+
+  useHideTabBar(true);
+
+  // Android back: a subpage goes back to Settings, Settings closes.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (page !== 'main') { setPage('main'); return true; }
+      if (onClose) { onClose(); return true; }
+      return false;
+    });
+    return () => sub.remove();
+  }, [page, onClose]);
 
   const [recyclingReminders, setRecyclingReminders] = useState(false);
   const [parkingReminders, setParkingReminders] = useState(false);
@@ -78,319 +123,231 @@ export default function SettingsScreen({ onClose }: { onClose?: () => void }) {
     await syncParkingReminders();
   }
 
-  // Theme description sheet
-  const [descTheme, setDescTheme] = useState<Theme | null>(null);
-  const slideAnim   = useRef(new Animated.Value(400)).current;
-  const backdropAnim = useRef(new Animated.Value(0)).current;
-
-  function openDesc(t: Theme) {
-    setDescTheme(t);
-    Animated.parallel([
-      Animated.timing(slideAnim,   { toValue: 0, duration: 320, useNativeDriver: Platform.OS !== 'web', easing: Easing.out(Easing.cubic) }),
-      Animated.timing(backdropAnim, { toValue: 1, duration: 220, useNativeDriver: Platform.OS !== 'web' }),
-    ]).start();
+  function share() {
+    Share.share({
+      title: 'Chadakoin Now',
+      message: "Chadakoin Now — your guide to what's happening in Jamestown, NY: https://now.chadakoindigital.com",
+      url: 'https://now.chadakoindigital.com',
+    });
   }
 
-  function closeDesc() {
-    Animated.parallel([
-      Animated.timing(slideAnim,   { toValue: 400, duration: 240, useNativeDriver: Platform.OS !== 'web', easing: Easing.in(Easing.ease) }),
-      Animated.timing(backdropAnim, { toValue: 0,   duration: 200, useNativeDriver: Platform.OS !== 'web' }),
-    ]).start(() => setDescTheme(null));
-  }
+  // Three columns when there's room; two on narrow screens or large text.
+  const columns = gridWidth >= 300 && PixelRatio.getFontScale() <= 1.3 ? 3 : 2;
+  // Rounded down with 1px spare: onLayout rounds the row width, and an exact fit can wrap a tile.
+  const tileWidth = gridWidth > 0 ? Math.floor((gridWidth - GRID_GAP * (columns - 1)) / columns) - 1 : undefined;
+  const onGridLayout = (e: LayoutChangeEvent) => setGridWidth(e.nativeEvent.layout.width);
+
+  const back = () => setPage('main');
+
+  // Subpages sit on top of Settings rather than replacing it, so going back
+  // keeps the Settings scroll position.
+  const subpage: React.ReactNode =
+    page === 'stories'  ? <ThemeStoriesScreen onBack={back} /> :
+    page === 'made'     ? <MadeInJamestownScreen onBack={back} /> :
+    page === 'credits'  ? <CreditsScreen onBack={back} /> :
+    page === 'privacy'  ? <PrivacyPolicyScreen onClose={back} /> :
+    page === 'terms'    ? <TermsOfUseScreen onClose={back} /> :
+    page === 'rate'     ? <RateCardScreen onClose={back} /> :
+    page === 'feedback' ? <FeedbackScreen onClose={() => { setPage('main'); setFeedbackType('general'); }} initialType={feedbackType} /> :
+    page === 'dollar'   ? (
+      <DollarTrailScreen
+        onClose={back}
+        onExploreVisit={onNavigateToTab ? () => onNavigateToTab(VISIT_TAB) : undefined}
+      />
+    ) :
+    page === 'business' ? (
+      <SettingsSubpage title="For local businesses" onBack={back}>
+        <FeatureYourBusiness
+          defaultExpanded
+          onContact={() => { setFeedbackType('business'); setPage('feedback'); }}
+          onViewRateCard={() => setPage('rate')}
+        />
+      </SettingsSubpage>
+    ) : null;
 
   return (
     <ThemedBackground>
+      {/* Hidden from screen readers while a subpage covers it */}
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={!!subpage}
+        importantForAccessibility={subpage ? 'no-hide-descendants' : 'auto'}
+        // @ts-ignore — react-native-web passes aria-hidden through to the DOM
+        aria-hidden={!!subpage}
+      >
       <SafeAreaView edges={['top']} style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Settings</Text>
-          <Text style={[styles.subhead, { color: theme.acc55 }]}>Chadakoin Now</Text>
-        </View>
+        <Text style={styles.title} accessibilityRole="header">Settings</Text>
         {onClose && (
-          <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Ionicons name="close" size={18} color="rgba(255,255,255,0.6)" />
+          <TouchableOpacity
+            onPress={onClose}
+            activeOpacity={0.7}
+            style={styles.closeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close Settings"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Ionicons name="close" size={18} color="rgba(255,255,255,0.8)" />
           </TouchableOpacity>
         )}
       </SafeAreaView>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
-        {/* ── Appearance ─────────────────────────────────── */}
-        <Text style={[styles.sectionLabel, { color: `rgba(${theme.accRGB},0.45)` }]}>Appearance</Text>
-        <View style={[styles.card, { borderColor: dark.border, padding: 12 }]}>
-          <View style={styles.themeGrid}>
-            {THEMES.map(t => {
-              const isActive = t.id === themeId;
-              return (
-                <TouchableOpacity
-                  key={t.id}
-                  onPress={() => setThemeId(t.id as ThemeId)}
-                  activeOpacity={0.75}
-                  accessibilityLabel={`${t.label} theme${isActive ? ', currently active' : ''}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: isActive }}
-                  style={[styles.themeTile, {
-                    backgroundColor: isActive ? `rgba(${t.accRGB},0.12)` : 'rgba(255,255,255,0.03)',
-                    borderColor: isActive ? `rgba(${t.accRGB},0.35)` : 'rgba(255,255,255,0.07)',
-                  }]}
-                >
-                  <View style={styles.themeDotsRow}>
-                    {[t.acc, t.acc2, t.acc3].map((c, i) => (
-                      <View key={i} style={[styles.themeDot, { backgroundColor: c }]} />
-                    ))}
-                  </View>
-
-                  <View style={styles.themeLabelRow}>
-                    <Text style={[styles.themeTileLabel, { color: isActive ? t.acc : 'rgba(255,255,255,0.55)' }]}>
-                      {t.label}
-                    </Text>
+          {/* ── Appearance ─────────────────────────────────── */}
+          <View>
+            <Text style={styles.sectionLabel} accessibilityRole="header">Appearance</Text>
+            <View style={[styles.card, styles.themeCard]}>
+              <Text style={styles.subLabel}>Color theme</Text>
+              <View style={styles.themeGrid} onLayout={onGridLayout} accessibilityRole="radiogroup">
+                {THEMES.map(t => {
+                  const isActive = t.id === themeId;
+                  const isDefault = t.id === DEFAULT_THEME_ID;
+                  return (
                     <TouchableOpacity
-                      onPress={() => openDesc(t)}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      activeOpacity={0.6}
+                      key={t.id}
+                      onPress={() => setThemeId(t.id as ThemeId)}
+                      activeOpacity={0.75}
+                      accessibilityLabel={`${t.label} theme${isDefault ? ', default' : ''}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: isActive, selected: isActive }}
+                      style={[styles.themeTile, tileWidth ? { width: tileWidth } : null, {
+                        backgroundColor: isActive ? `rgba(${t.accRGB},0.14)` : 'rgba(255,255,255,0.04)',
+                        borderColor: isActive ? t.acc : 'rgba(255,255,255,0.12)',
+                        borderWidth: isActive ? 2 : 1,
+                      }]}
                     >
-                      <Ionicons
-                        name="information-circle-outline"
-                        size={14}
-                        color={isActive ? `rgba(${t.accRGB},0.5)` : 'rgba(255,255,255,0.2)'}
-                      />
+                      <View style={styles.themeTopRow}>
+                        <View style={styles.themeDotsRow}>
+                          {[t.acc, t.acc2, t.acc3].map((c, i) => (
+                            <View key={i} style={[styles.themeDot, { backgroundColor: c }]} />
+                          ))}
+                        </View>
+                        {isActive && <Ionicons name="checkmark-circle" size={16} color={t.acc} />}
+                      </View>
+                      <Text style={[styles.themeTileLabel, { color: isActive ? t.acc : dark.text.primary }]} numberOfLines={2}>
+                        {t.label}
+                      </Text>
+                      {isDefault && <Text style={styles.themeDefault}>Default</Text>}
                     </TouchableOpacity>
-                  </View>
-
-                  {isActive && (
-                    <View style={[styles.themeActiveDot, { backgroundColor: t.acc }]} />
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+                  );
+                })}
+              </View>
+              <TouchableOpacity onPress={() => setPage('stories')} activeOpacity={0.7} style={styles.storiesLink} accessibilityRole="button">
+                <Ionicons name="book-outline" size={15} color={theme.acc} />
+                <Text style={[styles.storiesText, { color: theme.acc }]}>The stories behind our themes</Text>
+                <Ionicons name="chevron-forward" size={14} color={theme.acc} />
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
 
-        {/* ── Notifications ──────────────────────────────── */}
-        {Platform.OS !== 'web' && (
-          <>
-            <Text style={[styles.sectionLabel, { color: `rgba(${theme.accRGB},0.45)` }]}>Notifications</Text>
-            <View style={[styles.card, { borderColor: dark.border }]}>
+          {/* ── App & Support ──────────────────────────────── */}
+          <Group title="App & Support">
+            <Row icon="share-outline" label="Share this app" onPress={share} />
+            <Row icon="chatbubble-outline" label="Send feedback" onPress={() => setPage('feedback')} />
+            <Row icon="play-circle-outline" label="App walkthrough" onPress={() => onboardingResetRef.reset()} />
+            {Platform.OS !== 'web' && (
               <View style={styles.notifRow}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.notifLabel}>Recycling reminders</Text>
-                  <Text style={styles.notifSub}>A heads-up each collection week</Text>
+                <Ionicons name="refresh-circle-outline" size={18} color={theme.acc} />
+                <View style={styles.rowText}>
+                  <Text style={styles.rowLabel}>Recycling reminders</Text>
+                  <Text style={styles.rowSub}>A heads-up each collection week</Text>
                 </View>
                 <Switch
                   value={recyclingReminders} onValueChange={onToggleRecycling}
-                  trackColor={{ false: 'rgba(255,255,255,0.08)', true: `${theme.acc}70` }}
-                  thumbColor={recyclingReminders ? theme.acc : 'rgba(255,255,255,0.3)'}
+                  accessibilityLabel="Recycling reminders"
+                  trackColor={{ false: 'rgba(255,255,255,0.15)', true: `${theme.acc}70` }}
+                  thumbColor={recyclingReminders ? theme.acc : 'rgba(255,255,255,0.6)'}
                 />
               </View>
-              <View style={[styles.rowDivider, { backgroundColor: dark.border }]} />
-              <View style={styles.notifRow}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.notifLabel}>Winter parking reminders</Text>
-                  <Text style={styles.notifSub}>Daily, Nov–Mar — move your car by 10 AM</Text>
+            )}
+            {Platform.OS !== 'web' && (
+              <View>
+                <View style={styles.notifRow}>
+                  <Ionicons name="car-outline" size={18} color={theme.acc} />
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowLabel}>Winter parking reminders</Text>
+                    <Text style={styles.rowSub}>Daily, Nov–Mar — move your car by 10 AM</Text>
+                  </View>
+                  <Switch
+                    value={parkingReminders} onValueChange={onToggleParking}
+                    accessibilityLabel="Winter parking reminders"
+                    trackColor={{ false: 'rgba(255,255,255,0.15)', true: `${theme.acc}70` }}
+                    thumbColor={parkingReminders ? theme.acc : 'rgba(255,255,255,0.6)'}
+                  />
                 </View>
-                <Switch
-                  value={parkingReminders} onValueChange={onToggleParking}
-                  trackColor={{ false: 'rgba(255,255,255,0.08)', true: `${theme.acc}70` }}
-                  thumbColor={parkingReminders ? theme.acc : 'rgba(255,255,255,0.3)'}
-                />
+                {permissionDenied && (
+                  <Text style={styles.notifDenied}>
+                    Notifications are off for Chadakoin Now — enable them in your device Settings to turn this on.
+                  </Text>
+                )}
               </View>
-              {permissionDenied && (
-                <Text style={styles.notifDenied}>
-                  Notifications are off for Chadakoin Now — enable them in your device Settings to turn this on.
-                </Text>
-              )}
-            </View>
-          </>
-        )}
+            )}
+          </Group>
 
-        {/* ── About ──────────────────────────────────────── */}
-        <Text style={[styles.sectionLabel, { color: `rgba(${theme.accRGB},0.45)` }]}>About</Text>
-        <View style={[styles.card, { borderColor: dark.border }]}>
-          {ABOUT_ROWS.map((row, i) => (
-            <View key={row.id}>
-              {i > 0 && <View style={[styles.rowDivider, { backgroundColor: dark.border }]} />}
-              <TouchableOpacity
-                activeOpacity={0.7}
-                style={styles.aboutRow}
-                onPress={
-                  row.id === 'share'       ? () => Share.share({ title: 'Chadakoin Now', message: 'Chadakoin Now — your guide to what\'s happening in Jamestown, NY: https://now.chadakoindigital.com', url: 'https://now.chadakoindigital.com' }) :
-                  row.id === 'privacy'     ? () => setPrivacyOpen(true)      :
-                  row.id === 'terms'       ? () => setTermsOpen(true)        :
-                  row.id === 'feedback'    ? () => setFeedbackOpen(true)     :
-                  row.id === 'dollartrail' ? () => setDollarTrailOpen(true)  :
-                  row.id === 'intro'       ? () => onboardingResetRef.reset()
-                                           : () => {}
-                }
-              >
-                <Ionicons name={row.icon} size={16} color={`rgba(${theme.accRGB},0.5)`} />
-                <Text style={styles.aboutLabel}>{row.label}</Text>
-                <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.2)" />
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
+          {/* ── Our Community ──────────────────────────────── */}
+          <Group title="Our Community">
+            <Row icon="footsteps-outline" label="The Dollar Trail" sub="Why shopping locally matters" onPress={() => setPage('dollar')} />
+            <Row icon="storefront-outline" label="For local businesses" sub="Advertising, listings & sponsorships" onPress={() => setPage('business')} />
+          </Group>
 
-        {/* ── Made in Jamestown ──────────────────────────── */}
-        <View style={[styles.card, styles.madeCard, { borderColor: dark.border }]}>
-          <Text style={[styles.madeTitle, { color: theme.acc }]}>Made in Jamestown</Text>
-          <Text style={styles.madeBody}>
-            Jamestown didn't have an app like this. I built one.
-          </Text>
-          <Text style={styles.madeBody}>
-            Every summer, visitors come to Jamestown. I want them to easily find the best spots, know what's happening, and leave telling their friends how much there is to see and do here. That's good for all of us.
-          </Text>
-          <Text style={styles.madeBody}>
-            For residents, great local info already exists — it's just scattered. The local paper runs around $27/month. A lot of businesses are Facebook-only, which means if you're not on it, you might never know what they have to offer.
-          </Text>
-          <Text style={styles.madeBody}>
-            Chadakoin Now is free. Local news, sports scores, city services, events, and more — one place, no subscription required.
-          </Text>
-        </View>
+          {/* ── About ──────────────────────────────────────── */}
+          <Group title="About">
+            <Row icon="heart-outline" label="Made in Jamestown" onPress={() => setPage('made')} />
+            <Row icon="layers-outline" label="Data sources & credits" onPress={() => setPage('credits')} />
+            <Row icon="shield-outline" label="Privacy policy" onPress={() => setPage('privacy')} />
+            <Row icon="document-text-outline" label="Terms of use" onPress={() => setPage('terms')} />
+          </Group>
 
-        <FeatureYourBusiness
-          onContact={() => { setFeedbackType('business'); setFeedbackOpen(true); }}
-          onViewRateCard={() => setRateCardOpen(true)}
-        />
+          <View style={styles.footerBlock}>
+            <Text style={styles.footer}>Chadakoin Now · v{APP_VERSION}</Text>
+            <Text style={styles.footer}>Built by Chadakoin Digital in Jamestown, NY</Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+      </View>
 
-        <Text style={styles.footer}>Chadakoin Now · v{APP_VERSION} · Built by Chadakoin Digital in Jamestown, NY</Text>
-        <Text style={styles.sources}>Data sources: Sabres via NHL · JCC via jccjayhawks.com · MLB via MLB Stats API · Weather via Apple WeatherKit</Text>
-      </ScrollView>
-
-      {dollarTrailOpen && (
-        <View style={styles.fullOverlay}>
-          <DollarTrailScreen onClose={() => setDollarTrailOpen(false)} />
-        </View>
-      )}
-      {rateCardOpen && (
-        <View style={styles.fullOverlay}>
-          <RateCardScreen onClose={() => setRateCardOpen(false)} />
-        </View>
-      )}
-      {feedbackOpen && (
-        <View style={styles.fullOverlay}>
-          <FeedbackScreen onClose={() => { setFeedbackOpen(false); setFeedbackType('general'); }} initialType={feedbackType} />
-        </View>
-      )}
-      {privacyOpen && (
-        <View style={styles.fullOverlay}>
-          <PrivacyPolicyScreen onClose={() => setPrivacyOpen(false)} />
-        </View>
-      )}
-      {termsOpen && (
-        <View style={styles.fullOverlay}>
-          <TermsOfUseScreen onClose={() => setTermsOpen(false)} />
-        </View>
-      )}
-
-      {/* ── Theme description bottom sheet ─────────────── */}
-      {/* In-tree overlay so it renders inside the app container on web */}
-      {!!descTheme && (
-        <View style={styles.sheetContainer}>
-          <Animated.View
-            style={[StyleSheet.absoluteFill, styles.sheetBackdrop, { opacity: backdropAnim }]}
-            pointerEvents="none"
-          />
-          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={closeDesc} />
-
-          <Animated.View style={[styles.sheetCard, { transform: [{ translateY: slideAnim }] }]}>
-            <View style={styles.sheetHandle} />
-            <View style={[styles.sheetSwatch, { backgroundColor: descTheme.acc }]} />
-            <TouchableOpacity onPress={closeDesc} style={styles.sheetClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close" size={20} color="rgba(255,255,255,0.4)" />
-            </TouchableOpacity>
-            <Text style={[styles.sheetName, { color: descTheme.acc }]}>{descTheme.label}</Text>
-            <Text style={styles.sheetSub}>{descTheme.sub}</Text>
-            <Text style={styles.sheetBody}>{descTheme.description}</Text>
-          </Animated.View>
-        </View>
-      )}
+      {subpage && <View style={styles.subpage}>{subpage}</View>}
     </ThemedBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  header:  { paddingHorizontal: 20, paddingBottom: 14, paddingTop: 40, flexDirection: 'row', alignItems: 'flex-start' },
-  closeBtn: { backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 20, padding: 6, marginTop: 4 },
+  header:  { paddingHorizontal: 20, paddingBottom: 8, paddingTop: 34, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  closeBtn: { backgroundColor: 'rgba(255,255,255,0.12)', borderRadius: 22, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   title:   { fontFamily: 'DMSans_700Bold', fontSize: 28, color: '#fff', letterSpacing: -0.5, lineHeight: 36 },
-  subhead: { fontFamily: 'Outfit', fontSize: 11, marginTop: 4, letterSpacing: 1 },
-  content: { padding: 16, paddingTop: 4, paddingBottom: 48, gap: 12 },
+  content: { padding: 16, paddingTop: 4, paddingBottom: 32, gap: 18 },
 
   sectionLabel: {
-    fontFamily: 'Outfit', fontSize: 10, fontWeight: '700',
-    letterSpacing: 1.5, textTransform: 'uppercase',
-    marginTop: 4, marginBottom: 2, marginLeft: 4,
+    fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', color: dark.text.muted,
+    letterSpacing: 1.4, textTransform: 'uppercase',
+    marginBottom: 6, marginLeft: 4,
   },
+  subLabel: { fontFamily: 'DMSans_600SemiBold', fontSize: 13, color: dark.text.primary, marginBottom: 10 },
 
-  card: { borderWidth: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: dark.surface },
-  rowDivider: { height: 1, marginHorizontal: 16 },
+  card: { borderRadius: 14, overflow: 'hidden', backgroundColor: dark.surface },
+  rowDivider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.12)', marginLeft: 46 },
 
-  themeGrid:      { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  themeTile:      { width: '47.5%', borderWidth: 1, borderRadius: 12, padding: 12, gap: 8, position: 'relative' },
-  themeDotsRow:   { flexDirection: 'row', gap: 5 },
+  row:      { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 52, paddingVertical: 10 },
+  rowText:  { flex: 1, gap: 2 },
+  rowLabel: { fontFamily: 'Outfit', fontSize: 15, color: dark.text.primary },
+  rowSub:   { fontFamily: 'Outfit', fontSize: 12, color: dark.text.muted, lineHeight: 16 },
+
+  themeCard: { padding: 12 },
+  themeGrid:      { flexDirection: 'row', flexWrap: 'wrap', gap: GRID_GAP },
+  themeTile:      { width: '48%', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 10, gap: 6, minHeight: 64 },
+  themeTopRow:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  themeDotsRow:   { flexDirection: 'row', gap: 4 },
   themeDot:       { width: 10, height: 10, borderRadius: 5 },
-  themeLabelRow:  { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  themeTileLabel: { fontFamily: 'Syne', fontSize: 12, fontWeight: '700' },
-  themeActiveDot: { position: 'absolute', top: 10, right: 10, width: 6, height: 6, borderRadius: 3 },
+  themeTileLabel: { fontFamily: 'Syne', fontSize: 13, fontWeight: '700' },
+  themeDefault:   { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted, marginTop: -3 },
+  storiesLink:    { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, marginTop: 6, paddingHorizontal: 4 },
+  storiesText:    { fontFamily: 'DMSans_600SemiBold', fontSize: 14, flex: 1 },
 
-  aboutRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  aboutLabel: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.8)', flex: 1 },
+  notifRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56, paddingVertical: 10 },
+  notifDenied: { fontFamily: 'Outfit', fontSize: 12, color: '#fb923c', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
 
-  notifRow:   { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  notifLabel: { fontFamily: 'Outfit', fontSize: 14, fontWeight: '600', color: 'rgba(255,255,255,0.85)' },
-  notifSub:   { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)' },
-  notifDenied: { fontFamily: 'Outfit', fontSize: 11, color: '#fb923c', paddingHorizontal: 16, paddingBottom: 14, lineHeight: 16 },
-
-  madeCard:  { padding: 20, gap: 12 },
-  madeTitle: { fontFamily: 'Editorial', fontSize: 20, lineHeight: 26, marginBottom: 2 },
-  madeBody:  { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.6)', lineHeight: 20 },
-
-  footer:  { fontFamily: 'Outfit', fontSize: 11, textAlign: 'center', marginTop: 8, color: 'rgba(255,255,255,0.15)' },
-  sources: { fontFamily: 'Outfit', fontSize: 10, textAlign: 'center', marginTop: 6, color: 'rgba(255,255,255,0.1)', lineHeight: 16 },
-
-  fullOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 9999, elevation: 9999, flex: 1 },
-
-  // Bottom sheet — in-tree absolute overlay (no Modal portal)
-  sheetContainer: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'flex-end',
-    zIndex: 200,
-  },
-  sheetBackdrop: {
-    backgroundColor: 'rgba(0,0,0,0.65)',
-  },
-  sheetCard: {
-    backgroundColor: '#0f172a',   // slate-900
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderColor: 'rgba(30,41,59,0.8)',
-    padding: 24,
-    paddingBottom: 40,
-  },
-  sheetHandle: {
-    width: 36, height: 4, borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignSelf: 'center', marginTop: 32, marginBottom: 20,
-  },
-  sheetSwatch: {
-    height: 3, borderRadius: 2, marginBottom: 20, opacity: 0.6,
-  },
-  sheetClose: {
-    position: 'absolute', top: 20, right: 20,
-    width: 32, height: 32, borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.07)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  sheetName: {
-    fontFamily: 'Syne', fontSize: 22, fontWeight: '800',
-    letterSpacing: -0.5, marginBottom: 4,
-  },
-  sheetSub: {
-    fontFamily: 'Outfit', fontSize: 12, fontWeight: '600',
-    letterSpacing: 1.2, textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.35)', marginBottom: 16,
-  },
-  sheetBody: {
-    fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.65)',
-    lineHeight: 22,
-  },
+  footerBlock: { alignItems: 'center', gap: 2, marginTop: 4 },
+  subpage: { ...StyleSheet.absoluteFillObject, zIndex: 10 },
+  footer:  { fontFamily: 'Outfit', fontSize: 12, textAlign: 'center', color: dark.text.muted },
 });

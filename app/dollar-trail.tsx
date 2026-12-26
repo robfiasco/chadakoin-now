@@ -62,7 +62,7 @@ const glassWeb: any = Platform.OS === 'web'
   ? { backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }
   : {};
 
-export default function DollarTrailScreen({ onClose }: { onClose: () => void }) {
+export default function DollarTrailScreen({ onClose, onExploreVisit }: { onClose: () => void; onExploreVisit?: () => void }) {
   return (
     <ThemedBackground>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
@@ -136,6 +136,13 @@ export default function DollarTrailScreen({ onClose }: { onClose: () => void }) 
             ))}
           </View>
 
+          {onExploreVisit && (
+            <TouchableOpacity onPress={onExploreVisit} activeOpacity={0.85} style={s.cta} accessibilityRole="button">
+              <Text style={s.ctaText}>Explore local businesses in Visit</Text>
+              <Ionicons name="arrow-forward" size={15} color="#060e18" />
+            </TouchableOpacity>
+          )}
+
           <View style={{ height: 40 }} />
         </ScrollView>
       </SafeAreaView>
@@ -202,6 +209,11 @@ const s = StyleSheet.create({
   tourismTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 
   benefits: { gap: 10, marginTop: 8 },
+  cta: {
+    marginTop: 28, minHeight: 48, borderRadius: 14, backgroundColor: GREEN,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16,
+  },
+  ctaText: { fontFamily: 'DMSans_700Bold', fontSize: 15, color: '#060e18' },
   benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   benefitText: { fontFamily: 'Outfit', fontSize: 14, color: dark.text.primary },
 });
