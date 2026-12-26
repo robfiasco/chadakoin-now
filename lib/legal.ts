@@ -28,7 +28,8 @@ export const PRIVACY: LegalDoc = {
         "No accounts. You don't sign up, log in or create a profile.",
         "The app doesn't ask for your location, contacts, photos or microphone.",
         'No ad networks, no targeted ads and no tracking you across other apps or websites.',
-        "The website (now.chadakoindigital.com) counts visits with privacy-friendly, cookieless analytics. The iPhone and Android apps don't include them.",
+        'The website (now.chadakoindigital.com) counts visits with privacy-friendly, cookieless analytics.',
+        'For the iPhone app, Apple gives me overall statistics like downloads and how often the app is used. I see totals, not who you are.',
         "I don't sell or rent information about you.",
       ] }],
     },
@@ -38,6 +39,7 @@ export const PRIVACY: LegalDoc = {
         { label: 'What you choose to send.', p: 'If you use the feedback or business inquiry form, I receive your message and, if you add it, your email address. The app version and platform (for example, iOS) are attached so I can track down bugs.' },
         { label: 'Technical request data.', p: 'Like any website or app, requests to my servers include basic metadata such as IP address, device or browser type and time. My hosting provider logs this, and the feedback form uses your IP address briefly to limit how many messages can be sent.' },
         { label: 'Website analytics.', p: 'On the website only, Vercel Web Analytics and Cloudflare Web Analytics record page views and general information like browser, device type, country and the page that referred you. Neither uses cookies or builds a profile of you across sites.' },
+        { label: 'iPhone app analytics.', p: "Apple's App Store Connect shows me statistics about the iPhone app, such as downloads, how often it's opened and crash reports. Usage and crash figures come only from people who chose to share analytics with app developers in their iPhone settings. Apple provides these as totals; they don't identify you, and the app itself doesn't add any analytics." },
         { label: 'Radio.', p: 'When you press play on CDIR, the app connects to my radio server (radio.chadakoindigital.com). Like any streaming server, it logs the connection (IP address, time) to count listeners. Stopping playback ends the connection.' },
       ],
     },
@@ -46,7 +48,7 @@ export const PRIVACY: LegalDoc = {
       blocks: [{ bullets: [
         "Feedback and inquiries: to read and reply to you. I won't add you to a mailing list.",
         'Request data: to run the service, prevent abuse and fix problems.',
-        'Website analytics: to see how many people visit and which pages are useful.',
+        'Website and App Store statistics: to see how many people use the app and which parts are useful.',
       ] }],
     },
     {
@@ -54,6 +56,7 @@ export const PRIVACY: LegalDoc = {
       blocks: [{ bullets: [
         "Vercel hosts the app's server and the website, and provides Web Analytics on the website.",
         'Cloudflare provides Web Analytics on the website.',
+        'Apple distributes the iPhone app and provides App Store statistics through App Store Connect.',
         "Resend delivers feedback and inquiry messages to my email. Messages aren't stored in a database by the app.",
         "Apple Weather provides the forecast through my server. The app asks for Jamestown's forecast, not yours, and never sends your location.",
         'News, events, sports and business information come from public sources (for example jamestownny.gov, jamestownnybpu.gov, wrfalp.com and wgrz.com). Most requests go through my server, so those sources see my server rather than you. Images, and some scores (ESPN), load directly from the source, which sees your IP address the way any website would.',
@@ -71,9 +74,8 @@ export const PRIVACY: LegalDoc = {
     {
       title: 'Platform permissions',
       blocks: [
-        { label: 'Notifications (iPhone and Android).', p: "Only if you turn on recycling or parking reminders. They're scheduled on your device; no push service or account is involved." },
-        { label: 'Internet.', p: 'To load news, events and weather, and to stream CDIR.' },
-        { label: 'RECORD_AUDIO (Android).', p: "This appears in the Android manifest because the audio library the app uses for playback includes it. The app doesn't record audio and never accesses your microphone." },
+        { label: 'Notifications.', p: "The iPhone app asks for notification permission only if you turn on recycling or parking reminders. They're scheduled on your device; no push service or account is involved." },
+        { p: "The app doesn't ask for your location, contacts, photos, camera or microphone." },
       ],
     },
     {
@@ -102,7 +104,7 @@ export const TERMS: LegalDoc = {
     },
     {
       title: 'What the app does',
-      blocks: [{ p: "Chadakoin Now is a free local information app for Jamestown, NY, on iPhone and the web: weather, news, sports, events, places to visit, recycling, parking and city services, plus CDIR community radio. Content comes from public feeds and websites, public APIs, and things I've added myself." }],
+      blocks: [{ p: "Chadakoin Now is a free local information app for Jamestown, NY, on iPhone and the web: weather, news, sports, events, places to visit, recycling, parking and city services, plus CDIR, a living archive of recorded music from Jamestown and the surrounding area. Content comes from public feeds and websites, public APIs, and things I've added myself." }],
     },
     {
       title: 'Accuracy',
