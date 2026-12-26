@@ -14,8 +14,10 @@ A free resident utility app for Jamestown, NY: recycling week, parking side, BPU
 ```bash
 npm install          # also applies patches/ via patch-package
 npm run web          # web dev server
-npx expo export --platform web   # production web build into dist/
+npx expo export --platform web && node lib/buildLegalPages.mjs dist   # production web build into dist/ (same as vercel.json)
 ```
+
+The standalone /privacy, /privacy-policy and /terms pages are plain HTML written from `lib/legal.ts`, the same text the in-app screens show. Edit the policy there.
 
 Native builds go through EAS (`eas build`, profiles in `eas.json`); iOS builds go to TestFlight with `eas submit` or `eas build --auto-submit`.
 
