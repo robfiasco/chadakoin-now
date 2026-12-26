@@ -61,7 +61,7 @@ export function BusinessScreen({ onBack, onInquire, onRateCard }: {
   return (
     <SettingsSubpage title="For local businesses" onBack={onBack}>
       <Text style={subpageText.body}>
-        Reach locals and visitors where they're already looking. Paid placements are always labeled, and Editor's Picks are never for sale.
+        Ways to put your business in front of people using the app. Paid placements are always labeled, and Editor's Picks are never for sale.
       </Text>
 
       <FeatureYourBusiness

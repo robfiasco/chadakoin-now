@@ -3,7 +3,7 @@ import { Text, StyleSheet } from 'react-native';
 // Same as native — no water effect
 export function WaterTitle() {
   return (
-    <Text style={styles.root} numberOfLines={1}>
+    <Text style={styles.root} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
       Chadakoin{' '}
       <Text style={styles.accent}>Now</Text>
     </Text>

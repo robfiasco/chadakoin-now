@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, Image,
-  TouchableOpacity, Animated, Easing, Platform, RefreshControl, AppState,
+  TouchableOpacity, Animated, Easing, Platform, RefreshControl, AppState, useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -223,6 +223,9 @@ async function fetchNotices(): Promise<CityNotice[]> {
 
 export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNavigateToTab?: (index: number) => void; isActive?: boolean }) {
   const { theme } = useTheme();
+  // Under 360px wide (iPhone SE, 320px browsers) the header tightens so the
+  // title doesn't truncate to "Chadakoin N…".
+  const narrow = useWindowDimensions().width < 360;
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [gasPrice, setGasPrice] = useState<{ regional: string | null; national: string | null; diff: number | null; period: string | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -373,9 +376,9 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
     <ThemedBackground>
       {holiday && <Snowfall active={isActive && appActive} />}
 
-      <SafeAreaView edges={['top']} style={styles.header}>
+      <SafeAreaView edges={['top']} style={[styles.header, narrow && styles.headerNarrow]}>
         <View style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             {holiday ? (
               <View style={styles.titleWrap}>
                 <WaterTitle />
@@ -384,10 +387,10 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
             ) : <WaterTitle />}
             <Text style={[styles.appCity, { color: theme.acc }]}>Jamestown, NY</Text>
           </View>
-          <View style={styles.headerRight}>
-            <View style={[styles.dateBadge, { backgroundColor: `rgba(${theme.accRGB},0.1)`, borderColor: `rgba(${theme.accRGB},0.3)` }]}>
+          <View style={[styles.headerRight, narrow && { gap: 6 }]}>
+            <View style={[styles.dateBadge, narrow && styles.dateBadgeNarrow, { backgroundColor: `rgba(${theme.accRGB},0.1)`, borderColor: `rgba(${theme.accRGB},0.3)` }]}>
               <LiveDot color={theme.acc} />
-              <Text style={[styles.dateBadgeText, { color: theme.acc }]}>{dateBadge}</Text>
+              <Text style={[styles.dateBadgeText, narrow && { letterSpacing: 0.6 }, { color: theme.acc }]}>{dateBadge}</Text>
             </View>
             <TouchableOpacity
               onPress={() => setSettingsOpen(true)}
@@ -693,7 +696,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                   {recycling.thisWeek.dateRange || '—'}
                 </Text>
               )}
-              <Ionicons name="chevron-forward" size={13} color="rgba(255,255,255,0.15)" />
+              <Ionicons name="chevron-forward" size={13} color={dark.text.muted} />
             </LinearGradient>
             {holidayNotice && (
               <LinearGradient
@@ -730,7 +733,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                 {parking.mode === 'daily' ? 'Daily' : 'All month'}
                 {getParkingModeNote() ? `\n${getParkingModeNote()}` : ''}
               </Text>
-              <Ionicons name="chevron-forward" size={13} color="rgba(255,255,255,0.15)" />
+              <Ionicons name="chevron-forward" size={13} color={dark.text.muted} />
             </LinearGradient>
           </TouchableOpacity>
 
@@ -748,7 +751,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                     {dpwStreetItems.length} {dpwStreetItems.length === 1 ? 'street' : 'streets'} this week
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={13} color="rgba(255,255,255,0.15)" />
+                <Ionicons name="chevron-forward" size={13} color={dark.text.muted} />
               </LinearGradient>
             </TouchableOpacity>
           )}
@@ -770,7 +773,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                 {n.badge ? (
                   <Text style={[styles.todayCardMeta, { textAlign: 'right', color: NOTICE_COLOR }]}>{n.badge}</Text>
                 ) : null}
-                <Ionicons name="chevron-forward" size={13} color="rgba(255,255,255,0.15)" />
+                <Ionicons name="chevron-forward" size={13} color={dark.text.muted} />
               </LinearGradient>
             </TouchableOpacity>
           ))}
@@ -1134,11 +1137,13 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 20, paddingBottom: 16, paddingTop: 40, zIndex: 10 },
+  headerNarrow: { paddingHorizontal: 16 },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   titleWrap: { alignSelf: 'flex-start', maxWidth: '100%' },
   headerRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   appCity: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', color: dark.category.city, letterSpacing: 1.8, textTransform: 'uppercase', marginTop: 4 },
   dateBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(34,211,238,0.1)', borderColor: 'rgba(34,211,238,0.3)' },
+  dateBadgeNarrow: { paddingHorizontal: 8, gap: 4 },
   dateBadgeText: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: dark.category.city, textTransform: 'uppercase' },
   settingsBtn: { padding: 8, borderRadius: 20, backgroundColor: 'rgba(15,23,42,0.6)', borderWidth: 1, borderColor: dark.border },
 

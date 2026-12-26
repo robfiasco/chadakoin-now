@@ -4,7 +4,7 @@ import { useTheme } from '../lib/ThemeContext';
 export function WaterTitle() {
   const { theme } = useTheme();
   return (
-    <Text style={styles.root} numberOfLines={1}>
+    <Text style={styles.root} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
       Chadakoin{' '}
       <Text style={[styles.accent, { color: theme.acc }]}>Now</Text>
     </Text>
