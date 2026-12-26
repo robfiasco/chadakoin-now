@@ -74,8 +74,8 @@ export const THEMES: Theme[] = [
   {
     id: 'dahlstrom',
     label: 'Dahlstrom',
-    sub: 'Steel doors since 1904',
-    description: 'Named for Charles Dahlstrom, a Swedish immigrant who taught himself tool-and-die making at age 12 and went on to invent the world\'s first fireproof metal door in Jamestown in 1904. His doors were later installed in the Empire State Building, Rockefeller Center, and the U.S. Capitol. The company still operates in Jamestown today.',
+    sub: 'Fireproof doors, 1904',
+    description: 'Named for Charles Dahlstrom, a Swedish immigrant who taught himself tool-and-die making at age 12 and went on to invent the world\'s first fireproof metal door in Jamestown in 1904. His doors were later installed in the Empire State Building, Rockefeller Center, and the U.S. Capitol.',
     swatchColor: '#5ba8d4',
     bg: '#080d12',
     // Primary: bright steel blue
