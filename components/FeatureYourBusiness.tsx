@@ -9,11 +9,13 @@ import {
   PAYMENT_OPTIONS_NOTE,
 } from '../lib/adPricing';
 
+// Paid visibility, stated plainly. Editor's Picks are separate and never for sale.
 const INCLUDES = [
-  { icon: 'chatbubble-ellipses-outline' as const, text: 'A genuine local endorsement — not ad copy' },
-  { icon: 'star-outline' as const,                text: 'Featured badge + equal visibility every Visit open' },
-  { icon: 'card-outline' as const,                text: 'Your listing card with photo, quote & direct links' },
-  { icon: 'calendar-outline' as const,            text: 'Monthly · renew or cancel anytime (unless on annual)' },
+  { icon: 'star-outline' as const,                text: 'Paid visibility in Visit, clearly labeled Featured' },
+  { icon: 'eye-outline' as const,                 text: 'Shown every time someone opens Visit, alongside the other Featured partners. The top spot rotates hourly.' },
+  { icon: 'card-outline' as const,                text: 'Your listing card with photo, description & direct links' },
+  { icon: 'calendar-outline' as const,            text: 'Monthly: cancel anytime. Annual: paid up front for 12 months.' },
+  { icon: 'ribbon-outline' as const,              text: "Separate from Editor's Picks, which are never for sale" },
   { icon: 'people-outline' as const,              text: FEATURED_SCARCITY_NOTE },
 ];
 
@@ -81,7 +83,7 @@ export function FeatureYourBusiness({
             <Text style={s.mockAddr}>Your address, Jamestown</Text>
           </View>
           <View style={s.mockDivider} />
-          <Text style={s.mockQuote}>"A few honest sentences from me. The kind of thing locals trust."</Text>
+          <Text style={s.mockQuote}>A short description of what makes your place worth a visit.</Text>
           <View style={s.mockDivider} />
           <View style={s.mockLinks}>
             <TouchableOpacity activeOpacity={0.7} style={[s.mockLinkBtn, { borderColor: `rgba(${accRGB},0.2)` }]}>
@@ -142,7 +144,7 @@ export function FeatureYourBusiness({
 
       {onViewRateCard && (
         <TouchableOpacity onPress={onViewRateCard} activeOpacity={0.7} style={{ marginTop: 14, alignItems: 'center' }}>
-          <Text style={[s.rateCardLink, { color: acc }]}>See the full Featured & Founders rate card →</Text>
+          <Text style={[s.rateCardLink, { color: acc }]}>Advertising & sponsorship rates →</Text>
         </TouchableOpacity>
       )}
 

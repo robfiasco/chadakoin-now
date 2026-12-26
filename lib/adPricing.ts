@@ -26,8 +26,10 @@ export const FEATURED_ANNUAL_PRICE = 899;
 
 export const FEATURED_ANNUAL_NOTE = 'Prepay annually — locks your slot for 12 months';
 export const FEATURED_SCARCITY_NOTE = FEATURED_SLOTS_FULL
-  ? `All ${FEATURED_SLOTS} slots filled — join the waitlist`
-  : `${FEATURED_SLOTS_AVAILABLE}/${FEATURED_SLOTS} slots available`;
+  ? `All ${FEATURED_SLOTS} spots are taken. Join the waitlist.`
+  : FEATURED_SLOTS_AVAILABLE === FEATURED_SLOTS
+    ? `All ${FEATURED_SLOTS} spots are open`
+    : `${FEATURED_SLOTS_AVAILABLE} of ${FEATURED_SLOTS} spots still open`;
 export const FEATURED_WAITLIST_NOTE =
   'Slots are first come, first served. If full, you’ll be added to the waitlist and notified within 48 hours when one opens.';
 export const PAYMENT_OPTIONS_NOTE = 'Local business? Pay in cash, trade, or a mix. Just ask.';
