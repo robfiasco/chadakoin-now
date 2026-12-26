@@ -36,7 +36,7 @@ export default function PrivacyPolicyScreen({ onClose }: { onClose?: () => void 
         <View style={s.headerRow}>
           <View>
             <Text style={s.title}>Privacy Policy</Text>
-            <Text style={s.updated}>Last updated: December 6, 2026</Text>
+            <Text style={s.updated}>Last updated: December 26, 2026</Text>
           </View>
           {onClose ? (
             <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -49,80 +49,92 @@ export default function PrivacyPolicyScreen({ onClose }: { onClose?: () => void 
       <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
 
         <Body>
-          I built Chadakoin Now. This explains what the app does — and doesn't do — with your data. It's short because there isn't much to say.
+          I built Chadakoin Now. This explains what information the app and its website handle, and why.
         </Body>
 
-        <Section title="What I don't do">
-          <Bullet>No user accounts. You don't sign up, log in, or create a profile.</Bullet>
-          <Bullet>I don't ask for your name, phone number or location. The feedback form has an optional email field, only so I can reply.</Bullet>
-          <Bullet>I don't use any third-party analytics, advertising SDKs, or behavioral trackers.</Bullet>
-          <Bullet>I don't sell, share, or rent data about you to anyone. Ever.</Bullet>
-          <Bullet>I don't track you across other apps or websites.</Bullet>
-          <Bullet>No ad networks, no targeted ads, nothing that tracks you. A few spots are set aside for local businesses to sponsor; those are placed by hand and see nothing about you.</Bullet>
+        <Section title="Privacy at a glance">
+          <Bullet>No accounts. You don't sign up, log in or create a profile.</Bullet>
+          <Bullet>The app doesn't ask for your location, contacts, photos or microphone.</Bullet>
+          <Bullet>No ad networks, no targeted ads and no tracking you across other apps or websites.</Bullet>
+          <Bullet>The website (now.chadakoindigital.com) counts visits with privacy-friendly, cookieless analytics. The iPhone and Android apps don't include them.</Bullet>
+          <Bullet>I don't sell or rent information about you.</Bullet>
         </Section>
 
-        <Section title="What I do collect">
-          <Body>
-            Nothing personal. The app does not collect, store, or transmit your name, phone, location, contacts, photos, or device identifiers. (Your email only reaches me if you choose to add it to feedback.)
-          </Body>
+        <Section title="Information collected">
+          <Text style={s.body}>
+            <Text style={s.bold}>What you choose to send. </Text>
+            If you use the feedback or business inquiry form, I receive your message and, if you add it, your email address. The app version and platform (for example, iOS) are attached so I can track down bugs.
+          </Text>
           <Text style={[s.body, { marginTop: 12 }]}>
-            <Text style={s.bold}>Server logs. </Text>
-            When the app fetches content from my server (now.chadakoindigital.com), Vercel — my hosting provider — logs basic request metadata (IP address, user agent, timestamp) for rate limiting and abuse prevention. These logs aren't linked to any identity, aren't used for analytics, and are kept only for Vercel's standard short retention.
+            <Text style={s.bold}>Technical request data. </Text>
+            Like any website or app, requests to my servers include basic metadata such as IP address, device or browser type and time. My hosting provider logs this, and the feedback form uses your IP address briefly to limit how many messages can be sent.
+          </Text>
+          <Text style={[s.body, { marginTop: 12 }]}>
+            <Text style={s.bold}>Website analytics. </Text>
+            On the website only, Vercel Web Analytics and Cloudflare Web Analytics record page views and general information like browser, device type, country and the page that referred you. Neither uses cookies or builds a profile of you across sites.
+          </Text>
+          <Text style={[s.body, { marginTop: 12 }]}>
+            <Text style={s.bold}>Radio. </Text>
+            When you press play on CDIR, the app connects to my radio server (radio.chadakoindigital.com). Like any streaming server, it logs the connection (IP address, time) to count listeners. Stopping playback ends the connection.
           </Text>
         </Section>
 
-        <Section title="Permissions Android shows you">
+        <Section title="How information is used">
+          <Bullet>Feedback and inquiries: to read and reply to you. I won't add you to a mailing list.</Bullet>
+          <Bullet>Request data: to run the service, prevent abuse and fix problems.</Bullet>
+          <Bullet>Website analytics: to see how many people visit and which pages are useful.</Bullet>
+        </Section>
+
+        <Section title="Third-party service providers">
+          <Bullet>Vercel hosts the app's server and the website, and provides Web Analytics on the website.</Bullet>
+          <Bullet>Cloudflare provides Web Analytics on the website.</Bullet>
+          <Bullet>Resend delivers feedback and inquiry messages to my email. Messages aren't stored in a database by the app.</Bullet>
+          <Bullet>Apple Weather provides the forecast through my server. The app asks for Jamestown's forecast, not yours, and never sends your location.</Bullet>
+          <Bullet>News, events, sports and business information come from public sources (for example jamestownny.gov, jamestownnybpu.gov, wrfalp.com and wgrz.com). Most requests go through my server, so those sources see my server rather than you. Images, and some scores (ESPN), load directly from the source, which sees your IP address the way any website would.</Bullet>
+          <Bullet>Tapping "Directions" opens your maps app with the destination address. What happens there is between you and that app.</Bullet>
+        </Section>
+
+        <Section title="Local device preferences">
+          <Body>
+            Some settings are saved on your device so the app remembers them: your color theme, whether you've seen the walkthrough, reminder choices and similar preferences. They stay on your device and aren't sent to me. Deleting the app, or clearing site data on the web, removes them.
+          </Body>
+        </Section>
+
+        <Section title="Advertising and sponsorships">
+          <Body>
+            Some spots in the app are sponsored by local businesses. They're placed by hand, clearly labeled, and shown the same way to everyone. Sponsors receive no information about you. Editor's Picks are my own recommendations and are never for sale.
+          </Body>
+        </Section>
+
+        <Section title="Platform permissions">
+          <Text style={s.body}>
+            <Text style={s.bold}>Notifications (iPhone and Android). </Text>
+            Only if you turn on recycling or parking reminders. They're scheduled on your device; no push service or account is involved.
+          </Text>
           <Text style={[s.body, { marginTop: 12 }]}>
             <Text style={s.bold}>Internet. </Text>
-            To fetch news, events and weather, and to stream CDIR audio when you press play.
+            To load news, events and weather, and to stream CDIR.
           </Text>
           <Text style={[s.body, { marginTop: 12 }]}>
-            <Text style={s.bold}>RECORD_AUDIO. </Text>
-            This appears in the manifest because the audio playback library Android uses requires it. The app does not record audio at any time. Your microphone is never accessed.
+            <Text style={s.bold}>RECORD_AUDIO (Android). </Text>
+            This appears in the Android manifest because the audio library the app uses for playback includes it. The app doesn't record audio and never accesses your microphone.
           </Text>
         </Section>
 
-        <Section title="Where content comes from">
+        <Section title="Children's privacy">
           <Body>
-            News, events, and business info come from public sources — RSS feeds and public APIs from places like jamestownny.gov, jamestownnybpu.gov, wrfalp.com, wgrz.com, and a few others. Most of these requests go through my server, so the sources only see my server. Images, and some scores (ESPN), load straight from the source, which means that site sees your phone's IP address the way any website would.
-          </Body>
-          <Text style={[s.body, { marginTop: 12 }]}>
-            <Text style={s.bold}>Weather. </Text>
-            Weather comes from Apple Weather through my server. Your location is never sent; the app asks for Jamestown's forecast.
-          </Text>
-        </Section>
-        <Section title="Radio">
-          <Body>
-            When you press play on CDIR, the app connects to my radio server (radio.chadakoindigital.com). Like any streaming server, it logs the connection (IP address, time) to count listeners. Nothing is linked to who you are, and stopping playback ends the connection.
+            The app is for general audiences. I don't knowingly collect information from children under 13.
           </Body>
         </Section>
 
-        <Section title="Directions">
+        <Section title="Changes to this policy">
           <Body>
-            Tapping "Directions" opens your phone's maps app with the destination address. The app does not access your current location. Whatever happens after that is between you and the maps app — I don't see any of it.
+            If what the app collects changes, I'll update this policy and the date at the top before the change ships.
           </Body>
         </Section>
 
-        <Section title="Feedback">
-          <Body>
-            If you send feedback through the app, I receive what you type via email. I use it to read and respond. Messages are delivered by Resend, an email service, and include the app version so I can track down bugs. I won't add you to any list, and feedback isn't stored in any database.
-          </Body>
-        </Section>
-
-        <Section title="Kids">
-          <Body>
-            The app is for general audiences. I don't knowingly collect data from children under 13.
-          </Body>
-        </Section>
-
-        <Section title="If this changes">
-          <Body>
-            If I ever start collecting something new — analytics, ads, accounts, location — I'll update this policy with the date, list every category and every third party involved, and call it out clearly in the app and the Play Store listing before the change ships. No quiet changes.
-          </Body>
-        </Section>
-
-        <Section title="Questions">
-          <Body>rob@chadakoindigital.com</Body>
+        <Section title="Contact information">
+          <Body>Questions? Email rob@chadakoindigital.com or use Send feedback in Settings.</Body>
         </Section>
 
         <Text style={s.footer}>
