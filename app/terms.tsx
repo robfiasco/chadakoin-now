@@ -32,18 +32,27 @@ function Bullet({ label, children }: { label?: string; children: string }) {
   );
 }
 
-export default function TermsOfUseScreen({ onClose }: { onClose: () => void }) {
+// Inside Settings it gets onBack and shows a back arrow; elsewhere it closes with an X.
+export default function TermsOfUseScreen({ onClose, onBack }: { onClose?: () => void; onBack?: () => void }) {
   return (
     <View style={s.container}>
       <SafeAreaView edges={['top']} style={s.header}>
+        {onBack && (
+          <TouchableOpacity onPress={onBack} activeOpacity={0.7} style={s.backBtn} accessibilityRole="button" accessibilityLabel="Back to Settings" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Ionicons name="chevron-back" size={20} color={ACC} />
+            <Text style={s.backLabel}>Settings</Text>
+          </TouchableOpacity>
+        )}
         <View style={s.headerRow}>
           <View>
             <Text style={s.title}>Terms of Use</Text>
             <Text style={s.updated}>Last updated: December 26, 2026</Text>
           </View>
-          <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Ionicons name="close" size={18} color="rgba(255,255,255,0.6)" />
-          </TouchableOpacity>
+          {onClose && !onBack ? (
+            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.closeBtn} accessibilityRole="button" accessibilityLabel="Close" hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Ionicons name="close" size={18} color="rgba(255,255,255,0.8)" />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </SafeAreaView>
 
@@ -148,9 +157,11 @@ const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: dark.bg },
 
   header: { paddingHorizontal: 20, paddingBottom: 16, paddingTop: 40, borderBottomWidth: 1, borderBottomColor: dark.border },
+  backBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start', minHeight: 44, marginBottom: 4 },
+  backLabel: { fontFamily: 'DMSans_600SemiBold', fontSize: 15, color: ACC },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   title: { fontFamily: 'Syne', fontSize: 24, fontWeight: '700', color: '#fff', letterSpacing: -0.5 },
-  updated: { fontFamily: 'Outfit', fontSize: 11, color: `rgba(${ACC_RGB},0.5)`, marginTop: 4, letterSpacing: 0.5 },
+  updated: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted, marginTop: 4, letterSpacing: 0.5 },
   closeBtn: {
     width: 32, height: 32, borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.07)',
@@ -174,7 +185,7 @@ const s = StyleSheet.create({
   bulletText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.65)', lineHeight: 22, flex: 1 },
 
   footer: {
-    fontFamily: 'Outfit', fontSize: 12, color: 'rgba(255,255,255,0.2)',
+    fontFamily: 'Outfit', fontSize: 12, color: dark.text.muted,
     textAlign: 'center', marginTop: 36, lineHeight: 18,
   },
 });

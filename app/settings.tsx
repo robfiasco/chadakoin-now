@@ -152,8 +152,8 @@ export default function SettingsScreen({ onClose, onNavigateToTab }: {
     page === 'stories'  ? <ThemeStoriesScreen onBack={back} /> :
     page === 'made'     ? <MadeInJamestownScreen onBack={back} /> :
     page === 'credits'  ? <CreditsScreen onBack={back} /> :
-    page === 'privacy'  ? <PrivacyPolicyScreen onClose={back} /> :
-    page === 'terms'    ? <TermsOfUseScreen onClose={back} /> :
+    page === 'privacy'  ? <PrivacyPolicyScreen onBack={back} /> :
+    page === 'terms'    ? <TermsOfUseScreen onBack={back} /> :
     page === 'rate'     ? <RateCardScreen onClose={() => setPage('business')} /> :
     page === 'feedback' ? (
       <FeedbackScreen
@@ -221,8 +221,9 @@ export default function SettingsScreen({ onClose, onNavigateToTab }: {
                       accessibilityState={{ checked: isActive, selected: isActive }}
                       style={[styles.themeTile, tileWidth ? { width: tileWidth } : null, {
                         backgroundColor: isActive ? `rgba(${t.accRGB},0.14)` : 'rgba(255,255,255,0.04)',
-                        borderColor: isActive ? t.acc : 'rgba(255,255,255,0.12)',
-                        borderWidth: isActive ? 2 : 1,
+                        // Same 2px border on every tile so selecting one doesn't shift the grid
+                        borderColor: isActive ? t.acc : 'rgba(255,255,255,0.1)',
+                        borderWidth: 2,
                       }]}
                     >
                       <View style={styles.themeTopRow}>
