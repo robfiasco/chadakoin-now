@@ -13,7 +13,7 @@ const GROUPS: { title: string; items: string[] }[] = [
   { title: 'Weather', items: ['Apple Weather', 'National Weather Service'] },
   { title: 'Sports', items: ['NHL (Buffalo Sabres)', 'MLB Stats API', 'ESPN', 'JCC Jayhawks'] },
   { title: 'Events', items: ['City of Jamestown calendar', 'Reg Lenna Center for the Arts', 'Fenton History Center', 'myCHQ', 'Events added by Chadakoin Now'] },
-  { title: 'Community and cultural resources', items: ['Prendergast Library', 'Robert H. Jackson Center', 'NYS Historic Newspapers (Old Jamestown stories)', 'Live On Tape Delay podcast', 'CDIR community radio'] },
+  { title: 'Community and cultural resources', items: ['Prendergast Library', 'Robert H. Jackson Center', 'NYS Historic Newspapers (Old Jamestown stories)', 'Live On Tape Delay podcast', 'CDIR, a living archive of recorded music from Jamestown and the surrounding area'] },
   { title: 'Other data providers', items: ['U.S. Energy Information Administration (gas prices)'] },
 ];
 
