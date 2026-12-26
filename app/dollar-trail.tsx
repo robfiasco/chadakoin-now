@@ -30,7 +30,7 @@ const STOPS: Stop[] = [
     name: 'BioDome Project',
     icon: 'flower-outline',
     action: 'You buy a Chautauqua Lake mug on Pine Street',
-    detail: 'Part of what you spend pays local staff and helps an independent shop stay open.',
+    detail: 'Part of what you spend helps an independent shop stay open, and the mug may have been designed by a local artist.',
   },
   {
     name: 'Brazil Lounge / Labyrinth',
