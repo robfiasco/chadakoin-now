@@ -146,25 +146,19 @@ function bucketItems(items: NewsItem[]): Bucket[] {
   const mainItems   = items.filter(i => !isBlotter(i));
   const blotterItems = items.filter(isBlotter);
 
-  // Week starts Sunday — anything published before this Sunday is "Last Week"
-  const sunday = new Date();
-  sunday.setHours(0, 0, 0, 0);
-  sunday.setDate(sunday.getDate() - sunday.getDay());
-  const weekStartMs = sunday.getTime();
-
+  // The feed only keeps the last five days (see cutoff below), so a calendar
+  // "last week" bucket mislabels yesterday's stories on Sundays.
   const bins: Bucket[] = [
-    { label: 'Just In',       items: [] },
-    { label: 'Earlier Today', items: [] },
-    { label: 'This Week',     items: [] },
-    { label: 'Last Week',     items: [] },
+    { label: 'Just In',         items: [] },
+    { label: 'Earlier Today',   items: [] },
+    { label: 'Past Few Days',   items: [] },
   ];
   for (const item of mainItems) {
     const pubMs = new Date(item.pubDate || '').getTime();
     const hrs = (now - pubMs) / 3_600_000;
-    if (hrs < 3)                   bins[0].items.push(item);
-    else if (hrs < 24)             bins[1].items.push(item);
-    else if (pubMs >= weekStartMs) bins[2].items.push(item);
-    else                           bins[3].items.push(item);
+    if (hrs < 3)       bins[0].items.push(item);
+    else if (hrs < 24) bins[1].items.push(item);
+    else               bins[2].items.push(item);
   }
 
   const result = bins.filter(b => b.items.length > 0);
@@ -251,7 +245,7 @@ const hero = StyleSheet.create({
     fontFamily: 'DMSans_700Bold', fontSize: 10, letterSpacing: 0.8,
   },
   headerMeta: {
-    fontFamily: 'DMSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.40)',
+    fontFamily: 'DMSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.55)',
   },
   categoryLabel: {
     fontFamily: 'DMSans_800ExtraBold', fontSize: 24, letterSpacing: 1,
@@ -261,8 +255,8 @@ const hero = StyleSheet.create({
   excerpt:{ fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 19 },
   metaRow:{ flexDirection: 'row', alignItems: 'center', gap: 6 },
   source: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.6)' },
-  dot:    { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.2)' },
-  time:   { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)' },
+  dot:    { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)' },
+  time:   { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)' },
 });
 
 function NewsRow({ item }: { item: NewsItem }) {
@@ -354,8 +348,8 @@ const row = StyleSheet.create({
   shareBtn: { paddingTop: 2 },
   meta:     { flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' },
   source:   { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.55)' },
-  dot:      { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.2)' },
-  time:     { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)' },
+  dot:      { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)' },
+  time:     { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)' },
   category:      { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700' },
   expandBody:    { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', gap: 12 },
   bodyText:      { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.65)', lineHeight: 20 },
@@ -606,7 +600,7 @@ export default function NewsScreen() {
         {releasedStories.length > 0 && (
           <View style={{ marginTop: 4, marginBottom: 8 }}>
             <View style={oj.sectionHeaderRow}>
-              <Text style={oj.sectionLabel}>FROM JAMESTOWN’S ARCHIVES · NEW STORIES WEEKLY</Text>
+              <Text style={oj.sectionLabel}>FROM JAMESTOWN’S ARCHIVES</Text>
               <LinearGradient
                 colors={['rgba(212,165,116,0.3)', 'transparent'] as any}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
@@ -653,12 +647,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20,
     backgroundColor: dark.surface, borderWidth: 1, borderColor: dark.border,
   },
-  chipText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.45)' },
+  chipText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.55)' },
 
   content:  { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 48 },
 
   emptyWrap: { paddingTop: 40, alignItems: 'center' },
-  emptyText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.3)' },
+  emptyText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.55)' },
 
   footer:   { fontFamily: 'Outfit', fontSize: 10, textAlign: 'center', marginTop: 16 },
 });
