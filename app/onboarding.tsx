@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   },
   pickerBody: {
     fontFamily: 'DMSans_400Regular', fontSize: 15,
-    color: 'rgba(255,255,255,0.45)', marginBottom: 32,
+    color: 'rgba(255,255,255,0.55)', marginBottom: 32,
   },
   pickerRows: {
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   roleRowIcon: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   roleRowText: { flex: 1 },
   roleRowLabel: { fontFamily: 'DMSans_600SemiBold', fontSize: 15, color: '#fff', marginBottom: 2 },
-  roleRowSub: { fontFamily: 'DMSans_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.4)' },
+  roleRowSub: { fontFamily: 'DMSans_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.55)' },
   skipBtn: { alignSelf: 'center', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   skipText: { fontFamily: 'DMSans_500Medium', fontSize: 14, color: 'rgba(255,255,255,0.7)', textDecorationLine: 'underline' },
 
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   },
   featureCardWide: { width: '100%' },
   cardLabel: { fontFamily: 'Syne', fontSize: 13, fontWeight: '700' },
-  cardDesc: { fontFamily: 'Outfit', fontSize: 12, color: 'rgba(255,255,255,0.45)', lineHeight: 17 },
+  cardDesc: { fontFamily: 'Outfit', fontSize: 12, color: 'rgba(255,255,255,0.55)', lineHeight: 17 },
 
   // ── Bottom bar ───────────────────────────────────────────
   bottom: {

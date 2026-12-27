@@ -175,7 +175,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Syne', fontSize: 28, fontWeight: '800', lineHeight: 34, marginBottom: 8,
     color: ACC,
   },
-  todayRule: { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.45)', marginBottom: 14, lineHeight: 18 },
+  todayRule: { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.55)', marginBottom: 14, lineHeight: 18 },
   modeChip: {
     borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 5, alignSelf: 'flex-start',
     backgroundColor: `rgba(${ACC_RGB},0.12)`, borderColor: `rgba(${ACC_RGB},0.28)`,
@@ -189,7 +189,7 @@ const styles = StyleSheet.create({
 
   scheduleRow:  { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, marginBottom: 6 },
   scheduleDate: { flex: 1, fontFamily: 'Outfit', fontSize: 13, fontWeight: '700', color: 'rgba(255,255,255,0.8)' },
-  scheduleDay:  { flex: 1, fontFamily: 'Outfit', fontSize: 12, color: 'rgba(255,255,255,0.4)' },
+  scheduleDay:  { flex: 1, fontFamily: 'Outfit', fontSize: 12, color: 'rgba(255,255,255,0.55)' },
   sideChip:     { borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
   sideChipText: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
 

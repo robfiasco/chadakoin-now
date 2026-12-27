@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, Image,
-  TouchableOpacity, Animated, Easing, Platform, RefreshControl, AppState, useWindowDimensions,
+  TouchableOpacity, Platform, RefreshControl, AppState, useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../lib/ThemeContext';
 import { ThemedBackground } from '../components/ThemedBackground';
 import { SkeletonPulse } from '../components/SkeletonPulse';
+import { PulsingDot } from '../components/PulsingDot';
 import { fetchWeather, WeatherData } from '../services/weather';
 import { EventItem, NewsItem } from '../hooks/useCivicData';
 import { useCivic } from '../lib/CivicDataContext';
@@ -104,19 +105,6 @@ function getParkingModeNote(): string | null {
   return `${days}d until daily`;
 }
 
-function LiveDot({ color }: { color: string }) {
-  const pulse = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.2, duration: 900, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
-        Animated.timing(pulse, { toValue: 1, duration: 900, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
-      ])
-    ).start();
-  }, []);
-  return <Animated.View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color, opacity: pulse }} />;
-}
-
 // Home "Presented by" — a single sponsor slot, deliberately much quieter
 // than the Visit/Events/Sports ad cards: no border, no background, no
 // button chrome. A label and a name (or a discreet inquire link) is it.
@@ -143,7 +131,7 @@ function PresentedByRow({ onInquire }: { onInquire: () => void }) {
 
 const presentedBy = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, paddingHorizontal: 2 },
-  label: { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 1.4, color: 'rgba(255,255,255,0.22)' },
+  label: { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 1.4, color: 'rgba(255,255,255,0.55)' },
   name: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700' },
   inquire: { fontFamily: 'Outfit', fontSize: 10, fontWeight: '600' },
 });
@@ -389,7 +377,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           </View>
           <View style={[styles.headerRight, narrow && { gap: 6 }]}>
             <View style={[styles.dateBadge, narrow && styles.dateBadgeNarrow, { backgroundColor: `rgba(${theme.accRGB},0.1)`, borderColor: `rgba(${theme.accRGB},0.3)` }]}>
-              <LiveDot color={theme.acc} />
+              <PulsingDot color={theme.acc} />
               <Text style={[styles.dateBadgeText, narrow && { letterSpacing: 0.6 }, { color: theme.acc }]}>{dateBadge}</Text>
             </View>
             <TouchableOpacity
@@ -660,7 +648,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
               style={styles.widgetBannerDismiss}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 16, lineHeight: 16 }}>✕</Text>
+              <Text style={{ color: 'rgba(255,255,255,0.55)', fontSize: 16, lineHeight: 16 }}>✕</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -815,7 +803,6 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
               <Text style={styles.ojLabel}>{oldJamestownLabel(latestStory)}</Text>
               <Text style={styles.ojTitle} numberOfLines={2}>{latestStory.title}</Text>
               <Text style={styles.ojTeaser} numberOfLines={2}>{latestStory.teaser}</Text>
-              <Text style={styles.ojNewEvery}>New every week</Text>
             </View>
           </TouchableOpacity>
         )}
@@ -959,7 +946,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                 </View>
               </TouchableOpacity>
               <View style={styles.liveChip}>
-                <LiveDot color="#fb7185" />
+                <PulsingDot color="#fb7185" />
                 <Text style={styles.liveLabel}>LIVE</Text>
               </View>
             </View>
@@ -1201,7 +1188,7 @@ const styles = StyleSheet.create({
 
   alertBanner: { borderWidth: 1, borderRadius: 10, padding: 10, marginBottom: 14, flexDirection: 'column', gap: 2 },
   alertName: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '700', letterSpacing: 0.2 },
-  alertSummary: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 3, lineHeight: 16 },
+  alertSummary: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 3, lineHeight: 16 },
 
   weatherTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
   weatherTemp: { fontFamily: 'Syne', fontSize: 56, fontWeight: '700', color: '#fff', lineHeight: 60, letterSpacing: -1 },
@@ -1230,7 +1217,7 @@ const styles = StyleSheet.create({
 
   sunRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: 'rgba(30,41,59,0.6)' },
   sunText: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.subtle },
-  sunAttrib: { fontFamily: 'Outfit', fontSize: 9, color: 'rgba(255,255,255,0.20)', marginLeft: 'auto' },
+  sunAttrib: { fontFamily: 'Outfit', fontSize: 9, color: 'rgba(255,255,255,0.55)', marginLeft: 'auto' },
 
   widgetBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, backgroundColor: 'rgba(0,212,255,0.08)', borderWidth: 1, borderColor: 'rgba(0,212,255,0.18)', borderRadius: 14, padding: 14, marginTop: 12 },
   widgetBannerTitle: { fontFamily: 'Outfit', fontSize: 13, fontWeight: '700', color: '#00d4ff' },
@@ -1271,7 +1258,6 @@ const styles = StyleSheet.create({
   ojContent: { padding: 14, gap: 4 },
   ojLabel: { fontFamily: 'Outfit', fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: '#d4a574' },
   ojTitle: { fontFamily: 'Syne', fontSize: 15, fontWeight: '700', color: '#fff', lineHeight: 19 },
-  ojNewEvery: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(212,165,116,0.6)', marginTop: 2 },
   ojTeaser: { fontFamily: 'Outfit', fontSize: 12, color: 'rgba(237,220,200,0.7)', lineHeight: 17 },
 
   heroCard: { height: 220, borderRadius: 16, overflow: 'hidden', position: 'relative', marginHorizontal: 0 },
@@ -1279,7 +1265,7 @@ const styles = StyleSheet.create({
   heroContent: { position: 'absolute', bottom: 0, left: 0, right: 0, padding: 16, gap: 4, zIndex: 2 },
   heroBannerMeta: { fontFamily: 'DMSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.50)' },
   heroTitle: { fontFamily: 'Editorial', fontSize: 15, color: '#fff', lineHeight: 21 },
-  heroMeta: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.45)', marginTop: 2 },
+  heroMeta: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
 
   eventCard: { backgroundColor: dark.surface, borderWidth: 1, borderColor: dark.border, borderRadius: 16, overflow: 'hidden', flexDirection: 'row', alignItems: 'stretch' },
   eventBar: { width: 4 },
@@ -1301,7 +1287,7 @@ const styles = StyleSheet.create({
   cdirExpandedPanel: { marginTop: 10 },
   cdirDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.06)', marginBottom: 10 },
   cdirExpandedTitle: { fontFamily: 'DMSans_700Bold', fontSize: 12, color: 'rgba(255,255,255,0.7)', marginBottom: 4 },
-  cdirExpandedDesc: { fontFamily: 'DMSans_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.4)', lineHeight: 18 },
+  cdirExpandedDesc: { fontFamily: 'DMSans_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.55)', lineHeight: 18 },
   cdirExpandedLink: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 8 },
   cdirExpandedLinkText: { fontFamily: 'DMSans_500Medium', fontSize: 11 },
   mediaArt: { width: 52, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, overflow: 'hidden' },
@@ -1319,10 +1305,10 @@ const styles = StyleSheet.create({
 
   gasPriceDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.07)' },
   gasPriceValue:   { fontFamily: 'Syne', fontSize: 26, fontWeight: '700', color: '#fb923c' },
-  gasPriceUnit:    { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.35)' },
-  gasPriceLabel:   { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.3)', marginTop: 2 },
+  gasPriceUnit:    { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.55)' },
+  gasPriceLabel:   { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
   gasPriceCta:     { fontFamily: 'Outfit', fontSize: 12, fontWeight: '700', color: '#fb923c' },
-  gasPriceMeta:    { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.2)' },
+  gasPriceMeta:    { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.55)' },
 
   updatedLine: { fontFamily: 'Outfit', fontSize: 11, textAlign: 'center', color: '#475569', marginTop: 24 },
 

@@ -270,7 +270,7 @@ function SponsoredCard({ show }: { show: SponsoredShow }) {
                 </Text>
               ))}
             </Text>
-            <Text style={{ fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 3 }}>
+            <Text style={{ fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
               {show.displayDate} · {show.displayTime}
             </Text>
           </View>
@@ -331,7 +331,7 @@ function SponsoredCard({ show }: { show: SponsoredShow }) {
               borderColor: 'rgba(255,255,255,0.1)', borderRadius: 6,
               paddingHorizontal: 8, paddingVertical: 4,
             }}>
-              <Text style={{ fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', color: 'rgba(255,255,255,0.45)', letterSpacing: 0.5 }}>
+              <Text style={{ fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', color: 'rgba(255,255,255,0.55)', letterSpacing: 0.5 }}>
                 {show.displayDate}
               </Text>
             </View>
@@ -469,7 +469,7 @@ function SponsoredCard({ show }: { show: SponsoredShow }) {
         {/* Footer scroll cue */}
         {show.footerNote && (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.07)', paddingTop: 10 }}>
-            <Text style={{ fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)', letterSpacing: 0.3 }}>{show.footerNote}</Text>
+            <Text style={{ fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.3 }}>{show.footerNote}</Text>
             <Ionicons name="chevron-down-outline" size={11} color="rgba(255,255,255,0.3)" />
           </View>
         )}
@@ -631,11 +631,11 @@ const evtCard = StyleSheet.create({
   badgeText: { fontFamily: 'Outfit', fontSize: 8, fontWeight: '700', letterSpacing: 0.6 },
   title: { fontFamily: 'Syne', fontSize: 14, fontWeight: '700', color: '#fff', lineHeight: 18 },
   when: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.6)' },
-  location: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)' },
+  location: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)' },
   tagline: { fontFamily: 'Outfit', fontSize: 11, lineHeight: 15, marginTop: 2 },
   slotCard: { alignItems: 'center', justifyContent: 'center', borderStyle: 'dashed', gap: 4 },
   slotText: { fontFamily: 'Syne', fontSize: 13, fontWeight: '700' },
-  slotSub: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.35)' },
+  slotSub: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.55)' },
 });
 
 // ── Day header ────────────────────────────────────────────────────
@@ -720,7 +720,7 @@ const ec = StyleSheet.create({
   body:     { flex: 1, gap: 4 },
   title:    { fontFamily: 'Syne', fontSize: 14, fontWeight: '700', color: '#fff', letterSpacing: -0.2, lineHeight: 20 },
   venueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  venue:    { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)', flex: 1 },
+  venue:    { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', flex: 1 },
   note:     { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(52,211,153,0.7)', letterSpacing: 0.1 },
   category: { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 1 },
 });
@@ -988,7 +988,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20,
     backgroundColor: dark.surface, borderWidth: 1, borderColor: dark.border,
   },
-  chipText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.45)' },
+  chipText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.55)' },
 
   hidePastRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   hidePastBox: {
@@ -1003,9 +1003,9 @@ const styles = StyleSheet.create({
   sectionLabel:{ fontFamily: 'Outfit', fontSize: 10, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
 
   emptyWrap: { paddingTop: 48, alignItems: 'center' },
-  emptyText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.3)' },
+  emptyText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.55)' },
 
-  disclaimer: { fontFamily: 'Outfit', fontSize: 11, textAlign: 'center', color: 'rgba(255,255,255,0.25)', lineHeight: 17, marginTop: 24, marginHorizontal: 16 },
+  disclaimer: { fontFamily: 'Outfit', fontSize: 11, textAlign: 'center', color: 'rgba(255,255,255,0.55)', lineHeight: 17, marginTop: 24, marginHorizontal: 16 },
   footer:   { fontFamily: 'Outfit', fontSize: 10, textAlign: 'center', marginTop: 8 },
 });
 

@@ -323,7 +323,7 @@ const svc = StyleSheet.create({
   expanded: { borderTopWidth: 1, paddingHorizontal: 20, paddingVertical: 14, gap: 12 },
   detailGrid: { gap: 10 },
   detailRow: { flexDirection: 'row', gap: 12 },
-  detailLabel: { fontFamily: 'DMSans_600SemiBold', fontSize: 11, color: 'rgba(255,255,255,0.4)', minWidth: 80, flexShrink: 0, lineHeight: 17 },
+  detailLabel: { fontFamily: 'DMSans_600SemiBold', fontSize: 11, color: 'rgba(255,255,255,0.55)', minWidth: 80, flexShrink: 0, lineHeight: 17 },
   detailValue: { fontFamily: 'DMSans_500Medium', fontSize: 11, color: 'rgba(255,255,255,0.75)', flex: 1, lineHeight: 17 },
   tip: { flexDirection: 'row', gap: 8, borderWidth: 1, borderRadius: 10, padding: 12 },
   tipText: { fontFamily: 'DMSans_500Medium', fontSize: 12, flex: 1, lineHeight: 18, color: 'rgba(255,255,255,0.6)' },

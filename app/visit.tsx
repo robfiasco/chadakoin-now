@@ -400,8 +400,8 @@ function VisitCurationFooter({ onSuggest }: { onSuggest: () => void }) {
 
 const curationFooter = StyleSheet.create({
   wrap: { marginTop: 4, marginBottom: 20, paddingHorizontal: 8, gap: 6 },
-  primary: { fontFamily: 'Outfit', fontSize: 12.5, color: 'rgba(255,255,255,0.45)', lineHeight: 18, textAlign: 'center' },
-  secondary: { fontFamily: 'Outfit', fontSize: 11.5, color: 'rgba(255,255,255,0.3)', lineHeight: 16, textAlign: 'center' },
+  primary: { fontFamily: 'Outfit', fontSize: 12.5, color: 'rgba(255,255,255,0.55)', lineHeight: 18, textAlign: 'center' },
+  secondary: { fontFamily: 'Outfit', fontSize: 11.5, color: 'rgba(255,255,255,0.55)', lineHeight: 16, textAlign: 'center' },
   suggestLink: { fontFamily: 'Outfit', fontWeight: '700', fontSize: 11.5 },
 });
 
@@ -431,7 +431,7 @@ const featured = StyleSheet.create({
 
   heroCard:    { borderWidth: 1, borderRadius: 14, padding: 16, marginBottom: 8 },
   heroName:    { fontFamily: 'Syne', fontSize: 17, fontWeight: '700', color: '#fff', marginTop: 10 },
-  heroAddress: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)', marginTop: 2 },
+  heroAddress: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
   heroDesc:    { fontFamily: 'Outfit', fontSize: 12.5, lineHeight: 18, marginTop: 8 },
 
   slotTile: {
@@ -486,7 +486,7 @@ const list = StyleSheet.create({
   row:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   name:    { fontFamily: 'Syne', fontSize: 14, fontWeight: '700', color: '#fff' },
-  address: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: 2 },
+  address: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
   badge:   { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(52,211,153,0.08)', borderWidth: 1, borderColor: 'rgba(52,211,153,0.2)', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
   badgeDot:{ width: 4, height: 4, borderRadius: 2 },
   badgeText: { fontFamily: 'Outfit', fontSize: 8, fontWeight: '700', letterSpacing: 0.6 },
@@ -591,11 +591,11 @@ function ParkListCard({ park }: { park: ParkEntry }) {
 
 const lc = StyleSheet.create({
   desc:       { fontFamily: 'Outfit', fontSize: 11, lineHeight: 16, fontStyle: 'italic' },
-  hours:      { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)' },
+  hours:      { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)' },
   links:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   link:       { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700' },
   mapBtn:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  mapText:    { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.4)', fontWeight: '700' },
+  mapText:    { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', fontWeight: '700' },
   tagsRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag:        { borderWidth: 1, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2 },
   tagText:    { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 0.4 },
@@ -774,7 +774,7 @@ export default function VisitScreen() {
             {(stayPlaces.length > 0 || filteredAlso.length > 0) && (
               <>
                 {browsePlaces.length > 0 && (
-                  <Text style={[styles.groupLabel, { color: 'rgba(255,255,255,0.2)' }]}>Where to stay</Text>
+                  <Text style={[styles.groupLabel, { color: 'rgba(255,255,255,0.55)' }]}>Where to stay</Text>
                 )}
                 {stayPlaces.map(p => (
                   <PlaceListCard
@@ -789,7 +789,7 @@ export default function VisitScreen() {
 
             {filteredParks.length > 0 && (
               <>
-                <Text style={[styles.groupLabel, { color: 'rgba(255,255,255,0.2)' }]}>Parks & history</Text>
+                <Text style={[styles.groupLabel, { color: 'rgba(255,255,255,0.55)' }]}>Parks & history</Text>
                 {filteredParks.map(p => <ParkListCard key={p.id} park={p} />)}
               </>
             )}
@@ -884,7 +884,7 @@ const styles = StyleSheet.create({
   },
   openNowText: {
     fontFamily: 'Outfit', fontSize: 12, fontWeight: '600',
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.55)',
   },
   searchInput: {
     flex: 1, fontFamily: 'Outfit', fontSize: 14, color: '#fff',
@@ -896,7 +896,7 @@ const styles = StyleSheet.create({
     borderRadius: 20, borderWidth: 1,
     backgroundColor: dark.surface, borderColor: dark.border,
   },
-  chipText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.45)' },
+  chipText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.55)' },
 
   content: { paddingHorizontal: 16, paddingBottom: 48, paddingTop: 4 },
 
@@ -922,7 +922,7 @@ const styles = StyleSheet.create({
   cannabisBullet: { fontFamily: 'Outfit', fontSize: 11, lineHeight: 16, flexShrink: 0 },
   cannabisItem: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.5)', lineHeight: 16, flex: 1 },
   cannabisDividerV: { width: 1, alignSelf: 'stretch' },
-  cannabisFootnote: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.25)', lineHeight: 15 },
+  cannabisFootnote: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.55)', lineHeight: 15 },
 
-  emptyText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.3)', textAlign: 'center', marginTop: 32 },
+  emptyText: { fontFamily: 'Outfit', fontSize: 14, color: dark.text.muted, textAlign: 'center', marginTop: 32 },
 });

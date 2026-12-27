@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   iconWrap:     { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 
   materialName:    { fontFamily: 'Syne', fontSize: 14, fontWeight: '700', lineHeight: 19 },
-  materialDetail:  { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.4)', marginTop: 2, lineHeight: 14 },
+  materialDetail:  { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 2, lineHeight: 14 },
   // flex-start + more top margin so a wrapped exclusion list doesn't sit
   // vertically centred against its icon or crowd the line above it.
   exclusionRow:    { flexDirection: 'row', alignItems: 'flex-start', gap: 5, marginTop: 7 },
@@ -331,10 +331,10 @@ const styles = StyleSheet.create({
   creditSub:     { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(74,222,128,0.6)', marginTop: 1 },
   creditBody:    { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.6)', lineHeight: 20 },
   creditNote:    { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  creditNoteText: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.35)', flex: 1, lineHeight: 16 },
+  creditNoteText: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', flex: 1, lineHeight: 16 },
 
   notAcceptedRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 11, gap: 12 },
   naIconWrap: { width: 28, height: 28, borderRadius: 7, backgroundColor: 'rgba(255,255,255,0.05)', alignItems: 'center', justifyContent: 'center' },
   naLabel:  { fontFamily: 'Outfit', fontSize: 13, fontWeight: '500', color: 'rgba(255,255,255,0.6)', lineHeight: 18 },
-  naDetail: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.3)', marginTop: 1, lineHeight: 14 },
+  naDetail: { fontFamily: 'Outfit', fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 1, lineHeight: 14 },
 });

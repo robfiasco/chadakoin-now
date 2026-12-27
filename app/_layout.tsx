@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     fontFamily: 'DMSans_600SemiBold', fontSize: 13, color: '#fff',
   },
   nowPlayingArtist: {
-    fontFamily: 'DMSans_400Regular', fontSize: 11, color: 'rgba(255,255,255,0.45)',
+    fontFamily: 'DMSans_400Regular', fontSize: 11, color: 'rgba(255,255,255,0.55)',
   },
 
   tabGradient: {
