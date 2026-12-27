@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import { useReducedMotion } from '../lib/useReducedMotion';
 
 interface Props {
   width?: number | string;
@@ -11,15 +12,19 @@ interface Props {
 
 export function SkeletonPulse({ width = '100%', height = 16, borderRadius = 6, style, accRGB = '255,255,255' }: Props) {
   const opacity = useRef(new Animated.Value(0.12)).current;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
-    Animated.loop(
+    if (reduceMotion) { opacity.setValue(0.2); return; }
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(opacity, { toValue: 0.28, duration: 700, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
         Animated.timing(opacity, { toValue: 0.12, duration: 700, useNativeDriver: Platform.OS !== 'web', easing: Easing.inOut(Easing.ease) }),
       ])
-    ).start();
-  }, []);
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion]);
 
   return (
     <Animated.View

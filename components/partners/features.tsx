@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
+import { useReducedMotion } from '../../lib/useReducedMotion';
 
 // Animated feature panels for the "With thanks" cards. Every panel is driven
 // by the card's `progress` (0 → 1 over LOOP_MS); LOCK is where the payoff
@@ -183,6 +184,7 @@ function seeded(i: number, k: number) {
 export function FmOnAir({ width, progress, playing, accent, frequency = 107.9 }: FeatureProps) {
   const lock = lockRamp(progress);
   const [shown, setShown] = useState(frequency);
+  const reduceMotion = useReducedMotion();
   const beat = useRef(new Animated.Value(0)).current;
 
   // Digits roll up from 88.0 to the station while playing.
@@ -204,12 +206,12 @@ export function FmOnAir({ width, progress, playing, accent, frequency = 107.9 }:
 
   // Bars dance while the card is on screen.
   useEffect(() => {
-    if (!playing) { beat.setValue(0.35); return; }
+    if (!playing || reduceMotion) { beat.setValue(0.35); return; }
     const loop = Animated.loop(Animated.timing(beat, { toValue: 1, duration: 1400, easing: Easing.linear, useNativeDriver: NATIVE }));
     beat.setValue(0);
     loop.start();
     return () => loop.stop();
-  }, [playing]);
+  }, [playing, reduceMotion]);
 
   const barW = Math.max(3, (width - 32 - (BARS - 1) * 3) / BARS);
   const barMax = 46;
@@ -232,7 +234,7 @@ export function FmOnAir({ width, progress, playing, accent, frequency = 107.9 }:
         <View style={{ alignSelf: 'center' }}>
           <View style={[fm.lamp, { borderColor: 'rgba(255,255,255,0.12)' }]}>
             <View style={[fm.dot, { backgroundColor: 'rgba(255,255,255,0.25)' }]} />
-            <Text style={[fm.lampText, { color: 'rgba(255,255,255,0.4)' }]}>ON AIR</Text>
+            <Text style={[fm.lampText, { color: 'rgba(255,255,255,0.55)' }]}>ON AIR</Text>
           </View>
           {/* Lit lamp fades in over the unlit one at the lock. */}
           <Animated.View style={[fm.lamp, StyleSheet.absoluteFill, { borderColor: accent, opacity: lock, backgroundColor: lampBg as any }]}>
@@ -341,7 +343,7 @@ function Tile({ label, width, accent, litValue }: { label: string; width: number
     <View style={{ width, height: 86 }}>
       <View style={[tl.tile, { borderColor: 'rgba(255,255,255,0.08)' }]}>
         <Ionicons name={icon} size={20} color="rgba(255,255,255,0.35)" />
-        <Text style={[tl.label, { color: 'rgba(255,255,255,0.4)' }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
+        <Text style={[tl.label, { color: 'rgba(255,255,255,0.55)' }]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
       </View>
       <Animated.View style={[tl.tile, StyleSheet.absoluteFill, { borderColor: `${accent}99`, backgroundColor: `${accent}14`, opacity: litValue }]}>
         <Ionicons name={icon} size={20} color={accent} />
