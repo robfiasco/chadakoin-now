@@ -30,6 +30,22 @@ const EXTRAS = [
     url: 'https://www.jamestownny.gov/holiday-season-takes-shape-as-jamestowns-annual-christmas-tree-is-set-to-arrive-at-city-hall/',
   },
   {
+    uid: 'chadakoin-now-2026-12-28-local-law-4-hearing@chadakoindigital.com',
+    // The city's own listing for this hearing is still dated Nov 30, so it
+    // only counts as "already listed" if the city re-posts it for Dec 28.
+    // Separate from the 7:30 voting session the feed already carries.
+    alreadyListed: /SUMMARY:[^\r\n]*local law 4/i,
+    day: '20261228',
+    lastDay: '2026-12-28',
+    summary: 'Public Hearing – Local Law 4 of 2026',
+    dtstart: '20261228T184500',
+    dtend: '20261228T193000',
+    location: 'City Council Chambers, 2nd Floor, City Hall',
+    description:
+      'Hearing on raising the senior citizen property-tax exemption income limit to $28,000 for the 2027 tax year.',
+    url: 'https://ecode360.com/JA1371/documents/Agendas',
+  },
+  {
     uid: 'chadakoin-now-2027-boe-reorganization@chadakoindigital.com',
     // County event, so the city feed won't normally carry it; skip ours if
     // it ever does on the same day.
@@ -77,10 +93,13 @@ export function withCityExtras(body) {
   const add = EXTRAS.filter(e => {
     if (today > e.lastDay) return false;
     if (body.includes(e.uid)) return false;
-    // Match the city's own listing only on the same day.
-    const listedSameDay = body.split('BEGIN:VEVENT').some(
-      block => e.alreadyListed.test(block) && block.includes(e.day),
-    );
+    // Match the city's own listing only on the same day. Read the day from
+    // DTSTART: every block's DTSTAMP carries the feed's build date, so a
+    // plain includes() matched any listing on the day the feed was fetched.
+    const listedSameDay = body.split('BEGIN:VEVENT').some(block => {
+      const start = block.match(/^DTSTART[^:\r\n]*:(\d{8})/m);
+      return e.alreadyListed.test(block) && start?.[1] === e.day;
+    });
     return !listedSameDay;
   });
   if (add.length === 0) return body;
