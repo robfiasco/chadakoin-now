@@ -34,6 +34,8 @@ const COUNTY_CLERK_XMAS = 'https://chautauquacountyny.gov/county-clerk/news/chau
 const COUNTY_HOLIDAY_HOURS = 'https://chautauquacountyny.gov/alert/holiday-office-hours';
 const COUNTY_DSS_XMAS = 'https://chautauquacountyny.gov/social-services/news/chautauqua-county-social-services-announces-adjusted-christmas-eve-office';
 
+const BPU_NEW_YEAR = 'https://www.jamestownnybpu.gov/CivicAlerts.aspx?aid=756';
+
 const RESILIENCY_SURVEY = 'https://bandl.mysocialpinpoint.com/resilient-chautauqua-county';
 const RESILIENCY_SOURCE = 'https://chautauquacountyny.gov/county-executive/news/chautauqua-county-seeks-input-countywide-resiliency-plan-community-survey-and';
 
@@ -92,6 +94,35 @@ const NOTICES = [
       { label: 'Social Services notice', url: COUNTY_DSS_XMAS },
     ],
     source: 'Chautauqua County · Dec 16, 2026',
+  },
+  {
+    id: 'bpu-new-year-closure-2026',
+    category: 'BPU',
+    title: 'BPU offices closed New Year’s Eve and New Year’s Day',
+    summaries: [
+      { from: '2026-12-28', text: 'BPU offices are closed Thu Dec 31 and Fri Jan 1. Customer Service reopens at 9 a.m. Mon Jan 4.' },
+      { from: '2027-01-02', text: 'BPU Customer Service reopens at 9 a.m. Mon Jan 4.' },
+    ],
+    startsOn: '2026-12-28',
+    // Stays through the weekend: until Customer Service reopens Mon Jan 4.
+    expiresAfter: '2027-01-03',
+    badges: [
+      { from: '2026-12-28', label: 'Thu Dec 31' },
+      { from: '2026-12-31', label: 'Closed today' },
+      { from: '2027-01-02', label: 'Reopens Mon 9am' },
+    ],
+    sections: [
+      {
+        heading: 'Holiday schedule',
+        items: [
+          'Thu Dec 31 · Offices closed',
+          'Fri Jan 1 · Offices closed',
+          'Mon Jan 4 · Customer Service reopens at 9 a.m.',
+        ],
+      },
+    ],
+    links: [{ label: 'BPU notice', url: BPU_NEW_YEAR }],
+    source: 'Jamestown BPU · Dec 28, 2026',
   },
   {
     id: 'amnesty-day-2026-11-21',
