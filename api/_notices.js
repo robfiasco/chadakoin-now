@@ -30,9 +30,7 @@ const AMNESTY_SOURCE = 'https://www.jamestownny.gov/city-of-jamestown-announces-
 
 const HALLOWEEN_SOURCE ='https://www.jamestownny.gov/city-of-jamestown-announces-5th-annual-riverwalk-trick-or-treat-trail-halloween-trick-or-treating-hours/';
 
-const COUNTY_CLERK_XMAS = 'https://chautauquacountyny.gov/county-clerk/news/chautauqua-county-clerk-announces-adjusted-office-hours-christmas-eve';
 const COUNTY_HOLIDAY_HOURS = 'https://chautauquacountyny.gov/alert/holiday-office-hours';
-const COUNTY_DSS_XMAS = 'https://chautauquacountyny.gov/social-services/news/chautauqua-county-social-services-announces-adjusted-christmas-eve-office';
 
 const TREE_COLLECTION = 'https://www.jamestownny.gov/city-of-jamestown-announces-annual-christmas-tree-collection/';
 
@@ -44,78 +42,26 @@ const RESILIENCY_SOURCE = 'https://chautauquacountyny.gov/county-executive/news/
 const NOTICES = [
   // Listed first: soonest and shortest-lived.
   {
-    id: 'county-christmas-eve-hours-2026',
-    category: 'County',
-    title: 'County holiday office hours',
-    // Leads with the next change: Christmas Eve, then New Year's Eve, then
-    // the Jan 1 closure itself.
-    summaries: [
-      { from: '2026-12-16', text: 'County offices close at noon Thu Dec 24 and Thu Dec 31, and are closed Fri Dec 25 and Fri Jan 1.' },
-      { from: '2026-12-25', text: 'County offices close at noon on New Year’s Eve, Thu Dec 31, and are closed Fri Jan 1. Normal hours resume Mon Jan 4.' },
-      { from: '2027-01-01', text: 'County offices are closed today, Fri Jan 1. Normal hours resume Mon Jan 4.' },
-    ],
-    startsOn: '2026-12-16',
-    expiresAfter: '2027-01-01',
-    badges: [
-      { from: '2026-12-16', label: 'Thu Dec 24' },
-      { from: '2026-12-25', label: 'Thu Dec 31' },
-      { from: '2027-01-01', label: 'Closed today' },
-    ],
+    id: 'new-year-closures-2026',
+    category: 'Holiday',
+    title: 'New Year’s office closures',
+    summary: 'County offices close at noon Thu Dec 31. County and BPU offices are closed Fri Jan 1. Both reopen Mon Jan 4.',
+    startsOn: '2026-12-29',
+    expiresAfter: '2027-01-04',
+    sortDate: '2026-12-31',
+    badges: [{ from: '2026-12-29', label: 'Thu Dec 31' }],
     sections: [
       {
-        heading: 'Holiday schedule',
+        heading: 'Chautauqua County',
         items: [
-          'Thu Dec 24 · Close at noon',
-          'Fri Dec 25 · Closed',
-          'Mon Dec 28 · Normal hours',
           'Thu Dec 31 · Close at noon',
           'Fri Jan 1 · Closed',
           'Mon Jan 4 · Normal hours',
-          'Essential and emergency services stay open throughout',
+          'Essential and emergency services stay open',
         ],
       },
       {
-        heading: 'Christmas Eve: DMV and County Clerk',
-        body: 'Open 8:30 a.m.–noon.',
-        items: [
-          'Jamestown DMV · 512 W. Third St',
-          'Dunkirk DMV · 3998 Vineyard Dr',
-          'Mayville DMV · Hall R. Clothier Building, 7 N. Erie St',
-          'County Clerk and Weights & Measures · Courthouse, 1 N. Erie St, Mayville',
-        ],
-      },
-      {
-        // The county revised this notice Dec 16: noon, not 2:30 p.m.
-        heading: 'Christmas Eve: Social Services',
-        body: 'In person 8:30 a.m.–noon at Jamestown (South County Office Building, 110 E. 4th St), Dunkirk (15 W. Lucas Ave) and Mayville (7 N. Erie St). Phone help until 4:30 p.m. at 716-661-8200.',
-      },
-    ],
-    links: [
-      { label: 'County holiday hours', url: COUNTY_HOLIDAY_HOURS },
-      { label: 'County Clerk notice', url: COUNTY_CLERK_XMAS },
-      { label: 'Social Services notice', url: COUNTY_DSS_XMAS },
-    ],
-    source: 'Chautauqua County · Dec 16, 2026',
-  },
-  {
-    id: 'bpu-new-year-closure-2026',
-    category: 'BPU',
-    title: 'BPU offices closed New Year’s Eve and New Year’s Day',
-    summaries: [
-      { from: '2026-12-28', text: 'BPU offices are closed Thu Dec 31 and Fri Jan 1. Customer Service reopens at 9 a.m. Mon Jan 4.' },
-      { from: '2027-01-02', text: 'BPU Customer Service reopens at 9 a.m. Mon Jan 4.' },
-    ],
-    startsOn: '2026-12-28',
-    // Stays through the weekend: until Customer Service reopens Mon Jan 4.
-    expiresAfter: '2027-01-03',
-    badges: [
-      { from: '2026-12-28', label: 'Thu Dec 31' },
-      { from: '2026-12-31', label: 'Closed today' },
-      { from: '2027-01-02', label: 'Reopens Mon 9am' },
-    ],
-    sections: [
-      {
-        heading: 'Holiday schedule',
+        heading: 'Jamestown BPU',
         items: [
           'Thu Dec 31 · Offices closed',
           'Fri Jan 1 · Offices closed',
@@ -123,8 +69,11 @@ const NOTICES = [
         ],
       },
     ],
-    links: [{ label: 'BPU notice', url: BPU_NEW_YEAR }],
-    source: 'Jamestown BPU · Dec 28, 2026',
+    links: [
+      { label: 'County holiday hours', url: COUNTY_HOLIDAY_HOURS },
+      { label: 'BPU notice', url: BPU_NEW_YEAR },
+    ],
+    source: 'Chautauqua County · Jamestown BPU',
   },
   {
     id: 'christmas-tree-collection-2027',
@@ -134,6 +83,7 @@ const NOTICES = [
     startsOn: '2026-12-29',
     // The city gave no end date for collection.
     expiresAfter: '2027-01-31',
+    sortDate: '2027-01-04',
     badges: [{ from: '2026-12-29', label: 'Starts Jan 4' }],
     sections: [
       {
@@ -190,6 +140,7 @@ const NOTICES = [
     summary: 'Public voting is open Dec 21–31. Winners announced Jan 8.',
     startsOn: '2026-11-12',
     expiresAfter: '2027-01-08',
+    sortDate: '2026-12-31',
     badges: [
       { from: '2026-11-12', label: 'Nominate by Dec 11' },
       { from: '2026-12-12', label: 'Voting Dec 21–31' },
@@ -235,6 +186,7 @@ const NOTICES = [
     summary: 'Survey and hazard maps for the Countywide Resiliency Plan. Due Jan 17.',
     startsOn: '2026-12-16',
     expiresAfter: '2027-01-17',
+    sortDate: '2027-01-17',
     badges: [{ from: '2026-12-16', label: 'Due Jan 17' }],
     sections: [
       {
@@ -259,6 +211,7 @@ const NOTICES = [
     summary: 'Landowners can request farmland inclusion in a certified Agricultural District Jan 2–31. Due 4:30 p.m. Jan 31.',
     startsOn: '2026-12-21',
     expiresAfter: '2027-01-31',
+    sortDate: '2027-01-31',
     badges: [{ from: '2026-12-21', label: 'Due Jan 31' }],
     sections: [
       {
@@ -421,13 +374,52 @@ function currentBadge(badges, today) {
   return label;
 }
 
+// Home lists notices under the fixed Recycling/Parking rows, so it only
+// shows the nearest few. The app renders whatever this returns, so the cap
+// lives here (no app update): the rest fold into one "N more notices" card.
+const HOME_LIMIT = 3;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const shortDate = key => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`;
+
+function moreNoticesCard(rest) {
+  const links = [];
+  for (const n of rest) for (const l of n.links ?? []) {
+    if (!links.some(x => x.url === l.url)) links.push(l);
+  }
+  return {
+    id: 'more-notices',
+    category: 'More',
+    title: `${rest.length} more notice${rest.length === 1 ? '' : 's'}`,
+    summary: rest.map(n => n.title).join(' · '),
+    badge: shortDate(rest[0].sortDate),
+    sections: rest.map(n => ({
+      heading: n.title,
+      // Skip the badge when the summary already says it ("Due Jan 17.").
+      body: n.badge && !(n.summary ?? '').includes(n.badge) ? [n.summary, n.badge].filter(Boolean).join(' · ') : n.summary,
+    })),
+    links,
+  };
+}
+
 export function noticesHandler(req, res) {
   try {
     const today = easternDateKey(resolveNow(req));
-    const notices = NOTICES
+    const active = NOTICES
       .filter(n => today >= n.startsOn && today <= n.expiresAfter)
-      .map(({ badges, summaries, startsOn, expiresAfter, ...n }) =>
-        ({ ...n, summary: currentSummary({ summary: n.summary, summaries }, today), badge: currentBadge(badges, today) }));
+      .map(({ badges, summaries, startsOn, expiresAfter, ...n }) => ({
+        ...n,
+        sortDate: n.sortDate ?? expiresAfter,
+        summary: currentSummary({ summary: n.summary, summaries }, today),
+        badge: currentBadge(badges, today),
+      }))
+      // Array.prototype.sort is stable, so ties keep their listed order.
+      .sort((a, b) => (a.sortDate < b.sortDate ? -1 : a.sortDate > b.sortDate ? 1 : 0));
+
+    // ?all=1 is the full list, for a later client that collapses it itself.
+    const all = req.query?.all === '1';
+    const notices = all || active.length <= HOME_LIMIT
+      ? active
+      : [...active.slice(0, HOME_LIMIT), moreNoticesCard(active.slice(HOME_LIMIT))];
 
     // Short TTL: windows and badges flip at Eastern midnight.
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
