@@ -374,37 +374,15 @@ function currentBadge(badges, today) {
   return label;
 }
 
-// Home lists notices under the fixed Recycling/Parking rows, so it only
-// shows the nearest few. The app renders whatever this returns, so the cap
-// lives here (no app update): the rest fold into one "N more notices" card.
+// How many notices Home shows before its "Show N more" row. Sent as a field
+// rather than applied here, so an app build that doesn't know about it
+// still gets (and shows) every notice.
 const HOME_LIMIT = 3;
-const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const shortDate = key => `${MONTHS[Number(key.slice(5, 7)) - 1]} ${Number(key.slice(8, 10))}`;
-
-function moreNoticesCard(rest) {
-  const links = [];
-  for (const n of rest) for (const l of n.links ?? []) {
-    if (!links.some(x => x.url === l.url)) links.push(l);
-  }
-  return {
-    id: 'more-notices',
-    category: 'More',
-    title: `${rest.length} more notice${rest.length === 1 ? '' : 's'}`,
-    summary: rest.map(n => n.title).join(' · '),
-    badge: shortDate(rest[0].sortDate),
-    sections: rest.map(n => ({
-      heading: n.title,
-      // Skip the badge when the summary already says it ("Due Jan 17.").
-      body: n.badge && !(n.summary ?? '').includes(n.badge) ? [n.summary, n.badge].filter(Boolean).join(' · ') : n.summary,
-    })),
-    links,
-  };
-}
 
 export function noticesHandler(req, res) {
   try {
     const today = easternDateKey(resolveNow(req));
-    const active = NOTICES
+    const notices = NOTICES
       .filter(n => today >= n.startsOn && today <= n.expiresAfter)
       .map(({ badges, summaries, startsOn, expiresAfter, ...n }) => ({
         ...n,
@@ -415,17 +393,11 @@ export function noticesHandler(req, res) {
       // Array.prototype.sort is stable, so ties keep their listed order.
       .sort((a, b) => (a.sortDate < b.sortDate ? -1 : a.sortDate > b.sortDate ? 1 : 0));
 
-    // ?all=1 is the full list, for a later client that collapses it itself.
-    const all = req.query?.all === '1';
-    const notices = all || active.length <= HOME_LIMIT
-      ? active
-      : [...active.slice(0, HOME_LIMIT), moreNoticesCard(active.slice(HOME_LIMIT))];
-
     // Short TTL: windows and badges flip at Eastern midnight.
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-    res.status(200).json({ notices, hiddenServices: HIDDEN_SERVICES });
+    res.status(200).json({ notices, homeLimit: HOME_LIMIT, hiddenServices: HIDDEN_SERVICES });
   } catch {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json({ notices: [], hiddenServices: HIDDEN_SERVICES });
+    res.status(200).json({ notices: [], homeLimit: HOME_LIMIT, hiddenServices: HIDDEN_SERVICES });
   }
 }
