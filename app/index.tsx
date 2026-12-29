@@ -204,11 +204,11 @@ function eventCategoryColor(category: string): string {
 }
 
 // Shown wherever a section failed with nothing cached to fall back on.
-function SectionRetryRow({ label, message, onRetry }: { label: string; message?: string; onRetry: () => void }) {
+function SectionRetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
   return (
     <View style={styles.retryRow}>
       <Ionicons name="alert-circle-outline" size={16} color={WARN_COLOR} />
-      <Text style={styles.retryText}>{message ?? `${label} unavailable`}</Text>
+      <Text style={styles.retryText}>{label} unavailable</Text>
       <TouchableOpacity onPress={onRetry} activeOpacity={0.7} style={styles.retryPill} accessibilityRole="button" accessibilityLabel={`Retry ${label.toLowerCase()}`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
         <Text style={styles.retryPillText}>Retry</Text>
       </TouchableOpacity>
@@ -373,6 +373,11 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
 
   const dpwStreetItems = dpw?.items.filter(i => !i.isCitywideSupport) ?? [];
 
+  // Only worth saying when BPU's copy is over a day old.
+  const alertsUpdated = alerts.fetchedAt && Date.now() - alerts.fetchedAt > 24 * 60 * 60 * 1000
+    ? savedTime(alerts.fetchedAt)
+    : null;
+
   const snowEmergency = alerts.activeAlerts.find(a =>
     a.title.toLowerCase().includes('snow emergency')
   );
@@ -457,19 +462,13 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
         </View>
       </SafeAreaView>
 
-      {/* A true failure: BPU didn't answer and there's no saved copy. */}
-      {sections.alerts.status === 'failed' ? (
-        <View style={styles.retryBand}>
-          <SectionRetryRow label="City alerts" onRetry={() => retrySection('alerts')} />
-        </View>
-      ) : null}
-
       {snowEmergency && (
         <View style={styles.snowBanner}>
           <Ionicons name="snow" size={18} color="#fff" />
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.snowBannerTitle}>Snow Emergency Active</Text>
             <Text style={styles.snowBannerBody} numberOfLines={2}>{snowEmergency.title}</Text>
+            {alertsUpdated ? <Text style={styles.snowBannerBody}>Updated {alertsUpdated}</Text> : null}
           </View>
           {snowEmergency.link ? (
             <TouchableOpacity onPress={() => openLink(snowEmergency.link)} activeOpacity={0.7}>
@@ -479,17 +478,10 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
         </View>
       )}
 
-      {/* BPU didn't answer but a saved copy did: keep those alerts, say how old. */}
-      {sections.alerts.status === 'done' && sections.alerts.saved ? (
-        <View style={styles.retryBand}>
-          <SectionRetryRow
-            label="City alerts"
-            message={sections.alerts.savedAt
-              ? `BPU didn’t respond. Showing alerts from ${savedTime(sections.alerts.savedAt)}.`
-              : 'BPU didn’t respond. Showing saved alerts.'}
-            onRetry={() => retrySection('alerts')}
-          />
-        </View>
+
+      {/* The relay copy is over a day old and there's no banner to carry it. */}
+      {alertsUpdated && !snowEmergency && sections.alerts.status !== 'failed' ? (
+        <Text style={styles.alertsUpdated}>City alerts updated {alertsUpdated}</Text>
       ) : null}
 
       {schoolAlert && (
@@ -1351,7 +1343,7 @@ const styles = StyleSheet.create({
 
   cityRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   updatingText: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted },
-  retryBand: { paddingHorizontal: 16, marginBottom: 8 },
+  alertsUpdated: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted, paddingHorizontal: 16, marginBottom: 8 },
   retryRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
   retryText: { flex: 1, fontFamily: 'Outfit', fontSize: 13, color: dark.text.primary },
   retryPill: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },

@@ -46,20 +46,10 @@ export const PHOTO_CREDIT = {
 };
 
 const PHOTO_ASPECT = 1500 / 1170;
-const MUTED_CHECK = 'rgba(255,255,255,0.6)';
 // Hard cap: anything still loading by then keeps loading in the background
 // and fills in on Home.
 const MAX_SPLASH_MS = 10_000;
 
-// "Saved 2h ago" for a section served from a saved copy.
-function savedLabel(at: number | null | undefined): string {
-  if (!at) return 'Saved copy';
-  const min = Math.max(0, Math.round((Date.now() - at) / 60_000));
-  if (min < 1) return 'Saved just now';
-  if (min < 60) return `Saved ${min}m ago`;
-  const h = Math.round(min / 60);
-  return h < 48 ? `Saved ${h}h ago` : `Saved ${Math.round(h / 24)}d ago`;
-}
 
 const ROWS: { key: SectionKey; label: string }[] = [
   { key: 'weather', label: 'Weather' },
@@ -214,10 +204,7 @@ export function AppLoadingScreen({
             const iconSize = 20 * s;
             const valueText = sec.status === 'loading' ? 'Loading'
               : sec.status === 'failed' ? 'Unavailable'
-              : sec.saved ? savedLabel(sec.savedAt)
               : sec.summary ?? 'Loaded';
-            // A saved copy is done but not live: same check, muted.
-            const checkColor = sec.saved ? MUTED_CHECK : theme.acc;
             return (
               <View key={row.key}>
                 {i > 0 && <View style={[styles.divider, { marginHorizontal: 18 * s }]} />}
@@ -228,7 +215,7 @@ export function AppLoadingScreen({
                 >
                   <View style={{ width: iconSize, alignItems: 'center' }}>
                     {sec.status === 'loading' ? <Spinner size={iconSize - 1} color={theme.acc} />
-                      : sec.status === 'done' ? <Ionicons name="checkmark-circle" size={iconSize + 2} color={checkColor} />
+                      : sec.status === 'done' ? <Ionicons name="checkmark-circle" size={iconSize + 2} color={theme.acc} />
                       : <Ionicons name="alert-circle-outline" size={iconSize + 2} color={WARN_COLOR} />}
                   </View>
                   <Text style={[styles.rowLabel, { fontSize: 16 * s }]} numberOfLines={1}>{row.label}</Text>

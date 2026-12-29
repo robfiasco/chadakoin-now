@@ -49,12 +49,9 @@ export interface AlertItem {
 export interface AlertsData {
   hasActiveAlerts: boolean;
   activeAlerts: AlertItem[];
-  // Set when the live BPU fetch failed and this is the last successful
-  // fetch instead — a safety-relevant feed (water main breaks, boil-water
-  // notices) should never silently fall back to "no alerts" on a network
-  // blip, so failures resurface the last known state with its age.
-  stale?: boolean;
-  staleAsOf?: number | null;
+  // When the relay last fetched BPU successfully (ms). Home shows its age
+  // only when it's over a day old.
+  fetchedAt?: number | null;
 }
 
 export interface EventItem {
@@ -144,10 +141,6 @@ export interface SectionState {
   // Showing older data: a source failed and we kept the last good copy.
   stale?: boolean;
   summary?: string;
-  // Done from a saved copy because the live source didn't answer (City
-  // alerts when BPU is down); savedAt is when that copy was fetched.
-  saved?: boolean;
-  savedAt?: number | null;
 }
 // 'warm': weather, alerts and notices were in the persisted cache, so Home
 // can render at once and skip the loading screen.
@@ -178,11 +171,9 @@ export interface CivicData {
 }
 
 const FEEDS = {
-  // jamestownbpu.com (the old domain) now 301s to jamestownnybpu.gov over a
-  // 3-hop chain that briefly downgrades to plain http:// mid-redirect —
-  // fragile enough to intermittently fail. Fetch the final host directly.
-  alerts: 'https://www.jamestownnybpu.gov/RSSFeed.aspx?ModID=63&CID=Alerts-11',
-  eventsFallback: 'https://www.jamestownnybpu.gov/RSSFeed.aspx?ModID=58&CID=Jamestown-Board-Meeting-Calendar-23',
+  // BPU alerts and meetings aren't here: the app never contacts
+  // jamestownnybpu.gov. It reads the relay's copies via /api/bpu-alerts and
+  // /api/bpu-meetings (api/bpu.js).
   news: 'https://www.wrfalp.com/feed/',
   cityNews: 'https://www.jamestownny.gov/feed/',
   wgrzSports: 'https://www.wgrz.com/feeds/syndication/rss/sports',
@@ -216,7 +207,7 @@ const LOCAL_TOWNS = new Set([
 
 const TTL = {
   events:     1 * 60 * 60 * 1000,   // 1h
-  alerts:     3 * 60 * 60 * 1000,   // 3h — same slow BPU feed as dpw; 5min was hammering it
+  alerts:         10 * 60 * 1000,   // 10min — /api/bpu-alerts is edge-cached and never calls BPU
   news:       2 * 60 * 60 * 1000,   // 2h
   lotd:      12 * 60 * 60 * 1000,   // 12h — weekly show
   dpw:        3 * 60 * 60 * 1000,   // 3h — page updates roughly weekly
@@ -588,50 +579,22 @@ async function fetchDpwUpdate(): Promise<DpwWeekUpdate | null> {
   }
 }
 
+// The relay's saved copy, already parsed server-side (api/bpu.js). Throws
+// if the endpoint errors; it answering is all "done" means for this row.
 async function fetchAlerts(): Promise<AlertsData> {
   const cached = await getCached<AlertsData>('alerts', TTL.alerts);
   if (cached) return cached;
-
-  try {
-    const res = await feedFetch(proxyUrl(FEEDS.alerts));
-    if (!res.ok) throw new Error(`Alerts fetch failed: ${res.status}`);
-    const text = await res.text();
-    const items = getRssItems(text);
-    // Proxy served its last good copy because BPU was unreachable — surface
-    // it through the existing stale banner and don't refresh our local TTL.
-    const proxyStale = res.headers.get('X-Proxy-Stale') === '1';
-    const proxyStaleAsOf = Number(res.headers.get('X-Proxy-Stale-As-Of')) || null;
-
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-
-    const activeAlerts: AlertItem[] = items
-      .filter(item => {
-        const pub = new Date(getItemText(item.pubDate));
-        return pub >= sevenDaysAgo;
-      })
-      .map(item => ({
-        title: stripHtml(getItemText(item.title)),
-        description: stripHtml(getItemText(item.description ?? item['content:encoded'] ?? '')),
-        pubDate: getItemText(item.pubDate),
-        link: getItemText(item.link),
-      }));
-
-    const result: AlertsData = {
-      hasActiveAlerts: activeAlerts.length > 0,
-      activeAlerts,
-    };
-
-    if (proxyStale) return { ...result, stale: true, staleAsOf: proxyStaleAsOf };
-    await setCache('alerts', result);
-    return result;
-  } catch {
-    // Water main breaks / boil-water notices are safety-relevant — a fetch
-    // failure must never silently render as "no alerts." Fall back to the
-    // last successful fetch, however old, rather than an empty default.
-    // The alerts loader falls back to the last good copy (and marks the
-    // section failed), so this only reports the failure.
-    throw new Error('BPU alerts unavailable');
-  }
+  const res = await feedFetch(apiUrl('/api/bpu-alerts'));
+  if (!res.ok) throw new Error(`BPU alerts: ${res.status}`);
+  const json = await res.json();
+  if (!Array.isArray(json.activeAlerts)) throw new Error('BPU alerts: bad response');
+  const result: AlertsData = {
+    hasActiveAlerts: json.activeAlerts.length > 0,
+    activeAlerts: json.activeAlerts,
+    fetchedAt: Number(json.fetchedAt) || null,
+  };
+  await setCache('alerts', result);
+  return result;
 }
 
 // Known events that don't appear in any feed, e.g. { title, startDate: 'YYYY-MM-DDTHH:MM:SS',
@@ -639,20 +602,20 @@ async function fetchAlerts(): Promise<AlertsData> {
 // them once they've passed so they don't ship in every build.
 const CURATED_EVENTS: EventItem[] = [];
 
-// BPU board-meeting calendar. Its own function so it runs alongside the
-// other sources instead of after them.
+// BPU board-meeting calendar, from the relay's copy (/api/bpu-meetings).
+// Its own function so it runs alongside the other sources.
 async function fetchBpuEvents(): Promise<EventItem[]> {
-  const res = await feedFetch(proxyUrl(FEEDS.eventsFallback));
+  const res = await feedFetch(apiUrl('/api/bpu-meetings'));
   if (!res.ok) throw new Error(`BPU events: ${res.status}`);
-  const items = getRssItems(await res.text());
+  const { items } = await res.json() as { items: { title: string; pubDate: string }[] };
   const today = new Date();
   return items
-    .filter(item => new Date(getItemText(item.pubDate)) >= today)
+    .filter(item => new Date(item.pubDate) >= today)
     .slice(0, 6)
     .map(item => ({
-      title: stripHtml(getItemText(item.title)),
-      startDate: getItemText(item.pubDate),
-      endDate: getItemText(item.pubDate),
+      title: item.title,
+      startDate: item.pubDate,
+      endDate: item.pubDate,
       location: 'Jamestown, NY',
       category: 'Civic',
       tags: ['BPU'],
@@ -1658,9 +1621,7 @@ function mergeAlerts(bpu: AlertsData | null, county: AlertItem[]): AlertsData {
   return {
     hasActiveAlerts: activeAlerts.length > 0,
     activeAlerts,
-    // No BPU data at all (only the county feed answered) still counts as
-    // stale, so Home doesn't read it as "BPU has no alerts".
-    ...(bpu ? { stale: bpu.stale, staleAsOf: bpu.staleAsOf } : { stale: true, staleAsOf: null }),
+    fetchedAt: bpu?.fetchedAt ?? null,
   };
 }
 
@@ -1669,11 +1630,7 @@ function mergeNews(main: NewsItem[], library: NewsItem[]): NewsItem[] {
   return [...main, ...library.filter(n => !seen.has(n.title.toLowerCase()))];
 }
 
-// `failed` with a patch: the section failed but there's older data to show.
-type SectionResult = {
-  patch: Partial<State>; summary?: string; stale?: boolean; failed?: boolean;
-  saved?: boolean; savedAt?: number | null;
-};
+type SectionResult = { patch: Partial<State>; summary?: string; stale?: boolean };
 // `retry`: a Retry tap, which re-runs only the request that failed.
 type LoadContext = { library: Promise<LibraryContent>; retry?: boolean };
 
@@ -1693,29 +1650,19 @@ const LOADERS: Record<SectionKey, (ctx: LoadContext) => Promise<SectionResult>> 
     const weather = await loadWeather();
     return { patch: { weather }, summary: weatherSummary(weather) };
   },
-  // Tracks BPU: water main breaks and boil-water notices come from it, so
-  // the row is done only when BPU answers live. The county feed is extra.
+  // Tracks BPU (water main breaks, boil-water notices): done whenever
+  // /api/bpu-alerts answers, failed only if it errors. The county feed is
+  // extra and never decides the row.
   alerts: async ({ retry }) => {
     const countyP = retry
       ? Promise.resolve(lastCountyAlerts)
       : fetchChautauquaAlerts().then(c => (lastCountyAlerts = c));
     const [bpu, county] = await Promise.allSettled([fetchAlerts(), countyP]);
+    if (bpu.status === 'rejected') throw bpu.reason;
     const countyItems = county.status === 'fulfilled' ? county.value : lastCountyAlerts;
-    // A proxy-served copy (X-Proxy-Stale) means BPU itself didn't answer.
-    if (bpu.status === 'fulfilled' && !bpu.value.stale) {
-      return { patch: { alerts: mergeAlerts(bpu.value, countyItems) }, summary: 'Loaded', stale: county.status === 'rejected' };
-    }
-    // BPU didn't answer. A saved copy (the proxy's, or ours) still counts
-    // as done, marked saved with its age; with no copy at all it's failed.
-    let bpuData: AlertsData | null = bpu.status === 'fulfilled' ? bpu.value : null;
-    if (!bpuData) {
-      const cached = await getStaleCached<AlertsData>('alerts');
-      if (cached) bpuData = { ...cached.data, stale: true, staleAsOf: cached.timestamp };
-    }
-    const alerts = mergeAlerts(bpuData, countyItems);
-    if (!bpuData) return { patch: { alerts }, failed: true };
-    return { patch: { alerts }, summary: 'Saved', stale: true, saved: true, savedAt: bpuData.staleAsOf ?? null };
+    return { patch: { alerts: mergeAlerts(bpu.value, countyItems) }, summary: 'Loaded', stale: county.status === 'rejected' };
   },
+
   news: async ({ library }) => {
     const [main, lib] = await Promise.allSettled([fetchNews(), library]);
     if (main.status === 'rejected' && lib.status === 'rejected') throw new Error('News unavailable');
@@ -1786,15 +1733,10 @@ export function useCivicData(): CivicData {
     try {
       const r = await LOADERS[key](ctx);
       if (run !== runs.current[key]) return;
-      if (!r.failed) hasData.current[key] = true;
+      hasData.current[key] = true;
       setState(prev => ({
         ...prev, ...r.patch,
-        sections: {
-          ...prev.sections,
-          [key]: r.failed
-            ? { status: 'failed', stale: true }
-            : { status: 'done', stale: r.stale, summary: r.summary, saved: r.saved, savedAt: r.savedAt },
-        },
+        sections: { ...prev.sections, [key]: { status: 'done', stale: r.stale, summary: r.summary } },
       }));
     } catch {
       if (run !== runs.current[key]) return;
