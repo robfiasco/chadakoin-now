@@ -161,14 +161,14 @@ const NOTICES = [
     id: 'holiday-lights-2026',
     category: 'Community',
     title: 'Holiday Light & Décor Contest',
-    summary: 'Public voting is open Dec 21–Jan 3. Winners announced Jan 8.',
+    summary: 'Public voting is open Dec 21–31. Winners announced Jan 8.',
     startsOn: '2026-11-12',
     expiresAfter: '2027-01-08',
     badges: [
       { from: '2026-11-12', label: 'Nominate by Dec 11' },
-      { from: '2026-12-12', label: 'Voting Dec 21–Jan 3' },
+      { from: '2026-12-12', label: 'Voting Dec 21–31' },
       // Voting is over; the card stays up until winners are named Jan 8.
-      { from: '2027-01-04', label: 'Winners Jan 8' },
+      { from: '2027-01-01', label: 'Winners Jan 8' },
     ],
     sections: [
       {
@@ -194,7 +194,7 @@ const NOTICES = [
         heading: 'What’s next',
         items: [
           'Finalists picked Dec 14–18',
-          'Public online voting Dec 21–Jan 3',
+          'Public online voting Dec 21–31',
           'Winners announced Jan 8, 2027',
         ],
       },
