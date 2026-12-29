@@ -16,10 +16,8 @@ const ALLOWED_HOSTS = new Set([
   'www.wrfalp.com',
   'jamestownny.gov',
   'www.jamestownny.gov',
-  'www.jamestownbpu.com',
-  'jamestownbpu.com',
-  'www.jamestownnybpu.gov',
-  'jamestownnybpu.gov',
+  // No BPU hosts: jamestownnybpu.gov is reached only by the relay on the
+  // chadakoindigital.com server, and the app reads its copies via api/bpu.js.
   'www.roberthjackson.org',
   'roberthjackson.org',
   'jccjayhawks.com',
@@ -97,9 +95,8 @@ async function fetchUpstream(url) {
   }
 }
 
-// Last-good-response cache. Some civic hosts (jamestownnybpu.gov) silently
-// drop connections from Vercel's IP ranges for hours at a time, so a hard
-// 502 blanks the section. Serving the last good copy keeps it populated.
+// Last-good-response cache. Civic hosts sometimes drop connections from
+// Vercel's IP ranges for hours at a time, so a hard 502 blanks the section. Serving the last good copy keeps it populated.
 // Memory covers a warm instance; /tmp survives instance reuse but not cold
 // starts on a new box — best effort, never authoritative.
 const lastGood = new Map();
@@ -128,55 +125,6 @@ async function loadLastGood(url) {
   try {
     return JSON.parse(await fs.readFile(cacheFile(url), 'utf8'));
   } catch {
-    return null;
-  }
-}
-
-// BPU relay. jamestownnybpu.gov drops connections from Vercel, so a cron job
-// on the chadakoindigital.com server (tools/bpu-relay/) mirrors both feeds
-// every 10 min. Order for these URLs: relay → BPU direct → last-good cache.
-const RELAY_BASE = 'https://chadakoindigital.com/feeds/';
-const BPU_RELAY = new Map([
-  ['https://www.jamestownnybpu.gov/RSSFeed.aspx?ModID=63&CID=Alerts-11',
-    { file: 'bpu-alerts.xml', statusKey: 'alerts' }],
-  ['https://www.jamestownnybpu.gov/RSSFeed.aspx?ModID=58&CID=Jamestown-Board-Meeting-Calendar-23',
-    { file: 'bpu-meetings.xml', statusKey: 'meetings' }],
-]);
-const RELAY_TIMEOUT_MS = 5_000;
-// The relay refreshes every 10 min; a copy older than this means its own
-// BPU fetches are failing, so the app should show the "Last confirmed" line.
-const RELAY_STALE_AFTER_MS = 60 * 60_000;
-
-async function fetchWithTimeout(url, ms) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'ChadakoinNow/1.0' } });
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-// Returns { body, contentType, asOf } or null if the relay can't serve it.
-// asOf is the relay's last successful BPU fetch (null if status is unknown).
-async function fetchFromRelay({ file, statusKey }) {
-  try {
-    const [feedRes, statusRes] = await Promise.all([
-      fetchWithTimeout(RELAY_BASE + file, RELAY_TIMEOUT_MS),
-      fetchWithTimeout(RELAY_BASE + 'bpu-status.json', RELAY_TIMEOUT_MS).catch(() => null),
-    ]);
-    if (!feedRes.ok) throw new Error(`relay HTTP ${feedRes.status}`);
-    const body = await feedRes.text();
-    if (!body.includes('<rss') || !body.includes('<channel')) throw new Error('relay body is not RSS');
-
-    let asOf = null;
-    try {
-      if (statusRes?.ok) asOf = Number((await statusRes.json())?.[statusKey]?.lastSuccessMs) || null;
-    } catch {}
-
-    return { body, contentType: feedRes.headers.get('content-type') ?? 'application/xml', asOf };
-  } catch (err) {
-    console.warn(`[proxy] BPU relay ${file} failed (${err?.name ?? 'Error'}: ${err?.message ?? err}), trying BPU directly`);
     return null;
   }
 }
@@ -261,23 +209,6 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Expose-Headers', 'X-Proxy-Stale, X-Proxy-Stale-As-Of');
 
-  const relay = BPU_RELAY.get(target);
-  if (relay) {
-    const copy = await fetchFromRelay(relay);
-    if (copy) {
-      const fetchedAt = copy.asOf ?? Date.now();
-      await saveLastGood(target, { body: copy.body, contentType: copy.contentType, fetchedAt });
-      if (copy.asOf && Date.now() - copy.asOf > RELAY_STALE_AFTER_MS) {
-        return sendStale(res, { body: copy.body, contentType: copy.contentType, fetchedAt: copy.asOf }, target);
-      }
-      res.setHeader('Content-Type', copy.contentType);
-      // Relay refreshes every 10 min — keep the edge copy short enough that
-      // the 60-min staleness check isn't hidden behind a long CDN cache.
-      res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
-      return res.status(200).send(copy.body);
-    }
-  }
-
   let upstream = null;
   let body = '';
   try {
@@ -288,10 +219,6 @@ export default async function handler(req, res) {
         upstream = await fetchUpstream(target);
       }
     } catch (err) {
-      // Relay-backed feeds already spent up to 5s on the relay; a second
-      // 8s BPU attempt would push past the native app's 18s fetch timeout
-      // and it would never see the stale fallback below.
-      if (relay) throw err;
       // Network/TLS/timeout error on the first attempt — one retry after a
       // short backoff before giving up.
       console.warn(`[proxy] ${parsed.hostname} fetch failed (${err?.name ?? 'Error'}: ${err?.message ?? err}), retrying once`);

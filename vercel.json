@@ -38,7 +38,9 @@
     { "source": "/api/notices",       "destination": "/api/app-config?view=notices" },
     { "source": "/api/facts",         "destination": "/api/app-config?view=facts" },
     { "source": "/api/recycling",     "destination": "/api/app-config?view=recycling" },
-    { "source": "/api/partners",      "destination": "/api/app-config?view=partners" }
+    { "source": "/api/partners",      "destination": "/api/app-config?view=partners" },
+    { "source": "/api/bpu-alerts",    "destination": "/api/bpu?feed=alerts" },
+    { "source": "/api/bpu-meetings",  "destination": "/api/bpu?feed=meetings" }
   ],
   "functions": {
     "api/dpw.js": { "maxDuration": 60 }
