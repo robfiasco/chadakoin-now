@@ -5,7 +5,8 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import type { WeatherData } from '../services/weather';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../lib/ThemeContext';
 import { ThemedBackground } from '../components/ThemedBackground';
@@ -203,6 +204,101 @@ function eventCategoryColor(category: string): string {
   return dark.category.community;
 }
 
+const SPEC_RULE = 'rgba(255,255,255,0.12)';
+
+// "7 mph" → { num: '7', unit: 'mph' }; anything without a number → null.
+function splitMeasure(raw?: string | null): { num: string; unit: string } | null {
+  const m = String(raw ?? '').trim().match(/^(-?\d+(?:\.\d+)?)\s*(.*)$/);
+  return m ? { num: m[1], unit: m[2] } : null;
+}
+
+type SpecCell = { key: string; icon: React.ComponentProps<typeof MaterialCommunityIcons>['name']; label: string; value: React.ReactNode };
+
+// Inline " · gusts 13" after the wind value. When a narrow cell wraps it
+// under the value, the leading dot goes; latched so the shorter text can't
+// flip back inline and flicker.
+function GustSuffix({ gust, size, lineSize }: { gust: string; size: number; lineSize: number }) {
+  const [wrapped, setWrapped] = useState(false);
+  return (
+    <Text
+      style={[styles.specSuffix, { fontSize: size }]}
+      // Baseline alignment already drops it a few points when inline; a
+      // wrap moves it down most of a value line.
+      onLayout={e => { if (!wrapped && e.nativeEvent.layout.y > lineSize * 0.7) setWrapped(true); }}
+    >
+      {wrapped ? `gusts ${gust}` : ` · gusts ${gust}`}
+    </Text>
+  );
+}
+
+// UV | Wind over Feels like | Humidity, hairlines only. A hidden cell
+// reflows the grid: an odd last cell spans the full width.
+function WeatherSpecGrid({ weather, narrow }: { weather: WeatherData; narrow: boolean }) {
+  const { theme } = useTheme();
+  const valueSize = narrow ? 15 : 17;
+  const suffixSize = narrow ? 11 : 12;
+  const V = ({ children, color }: { children: React.ReactNode; color?: string }) => (
+    <Text style={[styles.specValue, { fontSize: valueSize }, color ? { color } : null]}>{children}</Text>
+  );
+  // Separate Text so it stays on the value's baseline, and wraps under the
+  // value as a unit (left-aligned) only when the cell is too narrow.
+  const S = ({ children }: { children: React.ReactNode }) => (
+    <Text style={[styles.specSuffix, { fontSize: suffixSize }]}>{children}</Text>
+  );
+
+  const cells: SpecCell[] = [];
+  if (weather.uvIndex != null) {
+    cells.push({ key: 'uv', icon: 'white-balance-sunny', label: 'UV', value: <><V>{weather.uvIndex}</V>{weather.uvLabel ? <S> · {weather.uvLabel}</S> : null}</> });
+  }
+  const wind = splitMeasure(weather.wind);
+  const gust = splitMeasure(weather.windGust)?.num;
+  const dir = weather.windDir ? `${weather.windDir} ` : '';
+  cells.push({
+    key: 'wind', icon: 'weather-windy', label: 'Wind',
+    value: wind
+      ? <><V>{dir}{wind.num}{wind.unit ? <S> {wind.unit}</S> : null}</V>{gust ? <GustSuffix gust={gust} size={suffixSize} lineSize={valueSize} /> : null}</>
+      : <V>{dir}{weather.wind}</V>,
+  });
+  if (weather.feelsLike && weather.feelsLike !== weather.temp) {
+    // The card's only accent-colored value.
+    cells.push({ key: 'feels', icon: 'thermometer', label: 'Feels like', value: <V color={theme.acc}>{weather.feelsLike}</V> });
+  }
+  if (weather.humidity) {
+    const h = splitMeasure(weather.humidity);
+    cells.push({ key: 'humidity', icon: 'water-outline', label: 'Humidity', value: h ? <><V>{h.num}</V><S>{h.unit}</S></> : <V>{weather.humidity}</V> });
+  }
+
+  const rows: SpecCell[][] = [];
+  for (let i = 0; i < cells.length; i += 2) rows.push(cells.slice(i, i + 2));
+
+  return (
+    <View style={styles.specGrid}>
+      {rows.map((row, r) => (
+        <View key={r}>
+          {r > 0 && <View style={styles.specRule} />}
+          <View style={styles.specRow}>
+            {row.map((c, i) => (
+              <React.Fragment key={c.key}>
+                {i > 0 && <View style={styles.specDivider} />}
+                <View
+                  style={[styles.specCell, row.length === 2 && (i === 0 ? { paddingRight: 12 } : { paddingLeft: 12 })]}
+                  accessible
+                >
+                  <MaterialCommunityIcons name={c.icon} size={18} color={dark.text.muted} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.specLabel} numberOfLines={1}>{c.label}</Text>
+                    <View style={styles.specValueRow}>{c.value}</View>
+                  </View>
+                </View>
+              </React.Fragment>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // Shown wherever a section failed with nothing cached to fall back on.
 function SectionRetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
   return (
@@ -272,7 +368,9 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
   const { theme } = useTheme();
   // Under 360px wide (iPhone SE, 320px browsers) the header tightens so the
   // title doesn't truncate to "Chadakoin N…".
-  const narrow = useWindowDimensions().width < 360;
+  const { width: winWidth } = useWindowDimensions();
+  const narrow = winWidth < 360;
+  const narrow350 = winWidth < 350;
   const [gasPrice, setGasPrice] = useState<{ regional: string | null; national: string | null; diff: number | null; period: string | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cityServicesOpen, setCityServicesOpen] = useState(false);
@@ -623,33 +721,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                 <Text style={styles.weatherIcon}>{weather.icon}</Text>
               </View>
 
-              <View style={styles.weatherChips}>
-                {weather.uvIndex != null && (
-                  <View style={styles.weatherChip}>
-                    <Text style={styles.weatherChipLabel}>UV</Text>
-                    <Text style={styles.weatherChipValue}>{weather.uvIndex} · {weather.uvLabel}</Text>
-                  </View>
-                )}
-                <View style={styles.weatherChip}>
-                  <Text style={styles.weatherChipLabel}>Wind</Text>
-                  <Text style={styles.weatherChipValue}>
-                    {weather.windDir ? `${weather.windDir} ` : ''}{weather.wind}
-                    {weather.windGust ? ` gusts ${weather.windGust}` : ''}
-                  </Text>
-                </View>
-                {weather.feelsLike && weather.feelsLike !== weather.temp && (
-                  <View style={styles.weatherChip}>
-                    <Text style={styles.weatherChipLabel}>Feels</Text>
-                    <Text style={styles.weatherChipValue}>{weather.feelsLike}</Text>
-                  </View>
-                )}
-                {weather.humidity && (
-                  <View style={styles.weatherChip}>
-                    <Text style={styles.weatherChipLabel}>Humidity</Text>
-                    <Text style={styles.weatherChipValue}>{weather.humidity}</Text>
-                  </View>
-                )}
-              </View>
+              <WeatherSpecGrid weather={weather} narrow={narrow350} />
 
               {(weather.hourly ?? []).length > 0 && (
                 <ScrollView
@@ -1297,10 +1369,15 @@ const styles = StyleSheet.create({
   weatherInline: { fontFamily: 'Outfit', fontSize: 12, color: dark.text.subtle, marginTop: 3 },
   weatherIcon: { fontSize: 52, marginTop: 4 },
 
-  weatherChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 },
-  weatherChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, borderWidth: 1, borderColor: 'rgba(255,255,255,0.07)' },
-  weatherChipLabel: { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 0.8, color: dark.text.muted, textTransform: 'uppercase' },
-  weatherChipValue: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.70)', fontWeight: '500' },
+  specGrid: { marginTop: 14 },
+  specRow: { flexDirection: 'row' },
+  specRule: { height: StyleSheet.hairlineWidth, backgroundColor: SPEC_RULE },
+  specDivider: { width: StyleSheet.hairlineWidth, backgroundColor: SPEC_RULE },
+  specCell: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  specLabel: { fontFamily: 'DMSans_500Medium', fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: dark.text.muted },
+  specValueRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', marginTop: 2 },
+  specValue: { fontFamily: 'SpaceGrotesk_700Bold', color: dark.text.primary },
+  specSuffix: { fontFamily: 'DMSans_500Medium', color: dark.text.muted },
 
   hourlyScroll: { marginTop: 14, marginHorizontal: -18 },
   hourlySlot: { alignItems: 'center', gap: 3, paddingHorizontal: 10, paddingVertical: 8, minWidth: 52, backgroundColor: 'rgba(255,255,255,0.03)', borderRadius: 10 },
