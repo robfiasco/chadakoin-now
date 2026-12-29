@@ -34,6 +34,8 @@ const COUNTY_CLERK_XMAS = 'https://chautauquacountyny.gov/county-clerk/news/chau
 const COUNTY_HOLIDAY_HOURS = 'https://chautauquacountyny.gov/alert/holiday-office-hours';
 const COUNTY_DSS_XMAS = 'https://chautauquacountyny.gov/social-services/news/chautauqua-county-social-services-announces-adjusted-christmas-eve-office';
 
+const TREE_COLLECTION = 'https://www.jamestownny.gov/city-of-jamestown-announces-annual-christmas-tree-collection/';
+
 const BPU_NEW_YEAR = 'https://www.jamestownnybpu.gov/CivicAlerts.aspx?aid=756';
 
 const RESILIENCY_SURVEY = 'https://bandl.mysocialpinpoint.com/resilient-chautauqua-county';
@@ -123,6 +125,30 @@ const NOTICES = [
     ],
     links: [{ label: 'BPU notice', url: BPU_NEW_YEAR }],
     source: 'Jamestown BPU · Dec 28, 2026',
+  },
+  {
+    id: 'christmas-tree-collection-2027',
+    category: 'City',
+    title: 'Christmas tree pickup starts Jan 4',
+    summary: 'Parks crews begin collecting trees Mon Jan 4, weather permitting. Put trees on the terrace between the street and sidewalk.',
+    startsOn: '2026-12-29',
+    // The city gave no end date for collection.
+    expiresAfter: '2027-01-31',
+    badges: [{ from: '2026-12-29', label: 'Starts Jan 4' }],
+    sections: [
+      {
+        heading: 'How to set out your tree',
+        items: [
+          'Place it on the terrace between the street and sidewalk',
+          'Remove lights, ornaments, tinsel and other decorations',
+          'Remove plastic bags, coverings and tree stands',
+          'Keep it visible and reachable after snowfall',
+        ],
+      },
+      { heading: 'Questions', body: 'Parks, Recreation & Conservation, 716-483-7523.' },
+    ],
+    links: [{ label: 'City notice', url: TREE_COLLECTION }],
+    source: 'City of Jamestown · Dec 29, 2026',
   },
   {
     id: 'amnesty-day-2026-11-21',
