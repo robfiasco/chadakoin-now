@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, Image,
-  TouchableOpacity, Platform, RefreshControl, AppState, useWindowDimensions,
+  TouchableOpacity, Animated, Easing, Platform, RefreshControl, AppState, useWindowDimensions,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { useTheme } from '../lib/ThemeContext';
 import { ThemedBackground } from '../components/ThemedBackground';
 import { SkeletonPulse } from '../components/SkeletonPulse';
 import { PulsingDot } from '../components/PulsingDot';
+import { useReducedMotion } from '../lib/useReducedMotion';
 import { fetchWeather, WeatherData } from '../services/weather';
 import { EventItem, NewsItem } from '../hooks/useCivicData';
 import { useCivic } from '../lib/CivicDataContext';
@@ -197,16 +198,73 @@ function eventCategoryColor(category: string): string {
 // Seasonal city notices (e.g. leaf collection) come from /api/notices so
 // they can change without an App Store build. On web, a ?now= in the page
 // URL is passed through — the endpoint ignores it in production.
-async function fetchNotices(): Promise<CityNotice[]> {
+async function fetchNotices(): Promise<{ notices: CityNotice[]; homeLimit: number }> {
+  const none = { notices: [], homeLimit: Infinity };
   try {
     const nowParam = Platform.OS === 'web' && typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('now')
       : null;
     const res = await fetch(apiUrl(`/api/notices${nowParam ? `?now=${encodeURIComponent(nowParam)}` : ''}`));
-    if (!res.ok) return [];
+    if (!res.ok) return none;
     const json = await res.json();
-    return Array.isArray(json.notices) ? json.notices : [];
-  } catch { return []; }
+    return {
+      notices: Array.isArray(json.notices) ? json.notices : [],
+      // Missing or bad limit means "show them all", as builds before it did.
+      homeLimit: Number.isInteger(json.homeLimit) && json.homeLimit > 0 ? json.homeLimit : Infinity,
+    };
+  } catch { return none; }
+}
+
+function NoticeCard({ notice, onPress }: { notice: CityNotice; onPress: () => void }) {
+  const { theme } = useTheme();
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.75}>
+      <LinearGradient
+        colors={[`rgba(${theme.accRGB},0.13)`, 'transparent']}
+        start={{ x: 0, y: 0.5 }} end={{ x: 0.75, y: 0.5 }}
+        style={styles.todayCard}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.todayCategoryLabel, { color: NOTICE_COLOR }]}>{notice.category}</Text>
+          <Text style={styles.todayCardTitle}>{notice.title}</Text>
+          {notice.summary ? <Text style={styles.todayCardSub}>{notice.summary}</Text> : null}
+        </View>
+        {notice.badge ? (
+          <Text style={[styles.todayCardMeta, { textAlign: 'right', color: NOTICE_COLOR }]}>{notice.badge}</Text>
+        ) : null}
+        <Ionicons name="chevron-forward" size={13} color={dark.text.muted} />
+      </LinearGradient>
+    </TouchableOpacity>
+  );
+}
+
+// Grows from 0 to its content's measured height. The content is unmounted
+// once fully collapsed, so hidden cards can't take keyboard or screen-reader
+// focus.
+function Expander({ open, children }: { open: boolean; children: React.ReactNode }) {
+  const progress = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const [contentH, setContentH] = useState(0);
+  const [mounted, setMounted] = useState(open);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (open) setMounted(true);
+    const anim = Animated.timing(progress, {
+      toValue: open ? 1 : 0,
+      duration: reduceMotion ? 0 : 220,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false, // height can't run on the native driver
+    });
+    anim.start(({ finished }) => { if (finished && !open) setMounted(false); });
+    return () => anim.stop();
+  }, [open]);
+
+  if (!mounted) return null;
+  return (
+    <Animated.View style={{ overflow: 'hidden', height: progress.interpolate({ inputRange: [0, 1], outputRange: [0, contentH] }) }}>
+      <View onLayout={e => setContentH(e.nativeEvent.layout.height)}>{children}</View>
+    </Animated.View>
+  );
 }
 
 export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNavigateToTab?: (index: number) => void; isActive?: boolean }) {
@@ -239,6 +297,9 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
   const [recyclingOpen, setRecyclingOpen] = useState(false);
   const [parkingOpen, setParkingOpen] = useState(false);
   const [notices, setNotices] = useState<CityNotice[]>([]);
+  const [noticeLimit, setNoticeLimit] = useState(Infinity);
+  // Session only: Home starts collapsed on every load or launch.
+  const [noticesExpanded, setNoticesExpanded] = useState(false);
   const [openNotice, setOpenNotice] = useState<CityNotice | null>(null);
   const { radioPlaying, radioLoading, nowPlaying, toggleRadio, ownerMode, toggleOwnerMode } = useRadio();
   const [cdirExpanded, setCdirExpanded] = useState(false);
@@ -287,14 +348,14 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
   useEffect(() => {
     fetchWeather().then(setWeather).catch(() => {});
     fetch(apiUrl('/api/gas')).then(r => r.json()).then(setGasPrice).catch(() => {});
-    fetchNotices().then(setNotices);
+    fetchNotices().then(r => { setNotices(r.notices); setNoticeLimit(r.homeLimit); });
   }, []);
 
   async function onRefresh() {
     setRefreshing(true);
     await Promise.all([
       fetchWeather().then(setWeather).catch(() => {}),
-      fetchNotices().then(setNotices),
+      fetchNotices().then(r => { setNotices(r.notices); setNoticeLimit(r.homeLimit); }),
       civic.refresh(),
     ]);
     setRefreshing(false);
@@ -746,36 +807,43 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
 
           {/* Appended after the fixed rows so a seasonal notice never
               pushes Recycling (and its holiday strip) or Parking down. */}
-          {notices.map(n => (
-            <TouchableOpacity key={n.id} onPress={() => setOpenNotice(n)} activeOpacity={0.75}>
-              <LinearGradient
-                colors={[`rgba(${theme.accRGB},0.13)`, 'transparent']}
-                start={{ x: 0, y: 0.5 }} end={{ x: 0.75, y: 0.5 }}
-                style={styles.todayCard}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.todayCategoryLabel, { color: NOTICE_COLOR }]}>{n.category}</Text>
-                  <Text style={styles.todayCardTitle}>{n.title}</Text>
-                  {n.summary ? <Text style={styles.todayCardSub}>{n.summary}</Text> : null}
-                </View>
-                {n.badge ? (
-                  <Text style={[styles.todayCardMeta, { textAlign: 'right', color: NOTICE_COLOR }]}>{n.badge}</Text>
-                ) : null}
-                <Ionicons name="chevron-forward" size={13} color={dark.text.muted} />
-              </LinearGradient>
-            </TouchableOpacity>
+          {notices.slice(0, noticeLimit).map(n => (
+            <NoticeCard key={n.id} notice={n} onPress={() => setOpenNotice(n)} />
           ))}
+          {notices.length > noticeLimit && (
+            <Expander open={noticesExpanded}>
+              {notices.slice(noticeLimit).map(n => (
+                <NoticeCard key={n.id} notice={n} onPress={() => setOpenNotice(n)} />
+              ))}
+            </Expander>
+          )}
         </View>
 
 
-        <TouchableOpacity
-          onPress={() => setCityServicesOpen(true)}
-          activeOpacity={0.7}
-          style={styles.moreServicesLink}
-        >
-          <Text style={styles.moreServicesText}>More city services</Text>
-          <Ionicons name="chevron-forward" size={12} color={dark.text.subtle} />
-        </TouchableOpacity>
+        <View style={styles.belowTodayRow}>
+          {notices.length > noticeLimit ? (
+            <TouchableOpacity
+              onPress={() => setNoticesExpanded(v => !v)}
+              activeOpacity={0.7}
+              style={styles.moreServicesLink}
+              accessibilityRole="button"
+              aria-expanded={noticesExpanded}
+            >
+              <Text style={styles.moreServicesText}>
+                {noticesExpanded ? 'Show less' : `Show ${notices.length - noticeLimit} more`}
+              </Text>
+              <Ionicons name={noticesExpanded ? 'chevron-up' : 'chevron-down'} size={12} color={dark.text.subtle} />
+            </TouchableOpacity>
+          ) : <View />}
+          <TouchableOpacity
+            onPress={() => setCityServicesOpen(true)}
+            activeOpacity={0.7}
+            style={styles.moreServicesLink}
+          >
+            <Text style={styles.moreServicesText}>More city services</Text>
+            <Ionicons name="chevron-forward" size={12} color={dark.text.subtle} />
+          </TouchableOpacity>
+        </View>
 
         {/* Below the time-sensitive civic cards above (election/health
             notice live further up; city services via the link just above),
@@ -1240,7 +1308,8 @@ const styles = StyleSheet.create({
   // flex:1 so the notice wraps inside the strip instead of pushing the badge
   holidayStripText: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.8)', flex: 1, lineHeight: 16 },
 
-  moreServicesLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end', marginTop: 10, paddingVertical: 4 },
+  belowTodayRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
+  moreServicesLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4 },
   moreServicesText: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.subtle },
 
   // "From Jamestown's Archives" — warm sepia accent, card-only (rest of
