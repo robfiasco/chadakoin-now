@@ -42,6 +42,16 @@ import VisitScreen from './visit';
 
 SplashScreen.preventAutoHideAsync();
 
+let bootSplashDismissed = false;
+function dismissBootSplash() {
+  if (bootSplashDismissed) return;
+  bootSplashDismissed = true;
+  SplashScreen.hideAsync().catch(() => {});
+  if (Platform.OS === 'web' && typeof document !== 'undefined') {
+    document.getElementById('boot-splash')?.remove();
+  }
+}
+
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
 const TABS: { key: string; label: string; active: IoniconName; inactive: IoniconName }[] = [
@@ -86,8 +96,8 @@ function NowPlayingBar({ activePage }: { activePage: number }) {
 }
 
 function AppLayout() {
-  const { theme } = useTheme();
-  const { loading: dataLoading } = useCivic();
+  const { theme, themeReady } = useTheme();
+  const { boot, sections, retrySection } = useCivic();
   const { required: updateRequired, storeUrl } = useUpdateCheck();
   const { selectedStory, closeStory } = useOldJamestown();
   const [activePage, setActivePage] = useState(0);
@@ -101,13 +111,38 @@ function AppLayout() {
   }), []);
   const pagerRef = useRef<PagerViewHandle>(null);
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null);
-  // Repeat web visitors skip the branded intro animation (assets are
-  // cached, no need to force a splash) — but the overlay itself always
-  // stays up, still gated on isAppReady below. It used to skip the whole
-  // overlay outright, which let repeat visitors through to Home before
-  // news/events had actually loaded, exposing raw skeleton placeholders.
-  const isRepeatWebVisit = Platform.OS === 'web' && typeof localStorage !== 'undefined' && localStorage.getItem('app_visited') === 'true';
-  const [showLoading, setShowLoading] = useState(true);
+  // null until the cache check decides: a warm start (weather, alerts and
+  // notices cached) goes straight to Home; a cold start shows the loading
+  // screen until its rows are in.
+  const [showLoading, setShowLoading] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (boot !== 'pending' && showLoading === null) setShowLoading(boot === 'cold');
+  }, [boot]);
+  const splashDone = showLoading === false;
+  const firstFrameReady = themeReady && showLoading !== null;
+
+  // The native splash (and on web, the static one in +html.tsx) stays up
+  // until the saved theme and the warm/cold decision are both in, then
+  // goes after the real first frame has painted, so there's never a frame
+  // of default colors or of Home before the loading screen.
+  // On a cold start that also waits for the loading screen's photo, so the
+  // hand-off isn't a frame of plain background.
+  const [splashPhotoReady, setSplashPhotoReady] = useState(false);
+  useEffect(() => {
+    if (!firstFrameReady) return;
+    if (showLoading && !splashPhotoReady) {
+      const t = setTimeout(() => setSplashPhotoReady(true), 1500);
+      return () => clearTimeout(t);
+    }
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(dismissBootSplash); });
+    return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); };
+  }, [firstFrameReady, splashPhotoReady]);
+  useEffect(() => {
+    // Never strand someone on the boot splash if storage hangs.
+    const t = setTimeout(dismissBootSplash, 5000);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     AsyncStorage.getItem(ONBOARDING_KEY).then(val => {
@@ -209,37 +244,28 @@ function AppLayout() {
         </SafeAreaView>
       </View>
 
-      {/* Loading screen — stays until scramble + data both done, then fades out */}
+      {/* Opaque, over a fully rendered Home; removed in one frame when done. */}
       {showLoading && (
-        <AppLoadingScreen
-          isAppReady={!dataLoading}
-          skipIntro={isRepeatWebVisit}
-          onFinished={() => {
-            setShowLoading(false);
-            if (Platform.OS === 'web' && typeof localStorage !== 'undefined') {
-              localStorage.setItem('app_visited', 'true');
-            }
-          }}
-        />
+        <AppLoadingScreen sections={sections} retrySection={retrySection} onPhotoReady={() => setSplashPhotoReady(true)} onFinished={() => setShowLoading(false)} />
       )}
 
       {/* Update-required overlay — takes priority over onboarding; an
           outdated build shouldn't proceed into the app at all */}
-      {!showLoading && updateRequired && (
+      {splashDone && updateRequired && (
         <View style={[StyleSheet.absoluteFillObject, { zIndex: 2000 }]}>
           <UpdateRequiredScreen storeUrl={storeUrl} />
         </View>
       )}
 
       {/* Onboarding overlay — waits for loading screen to finish first */}
-      {!showLoading && !updateRequired && showOnboarding === true && (
+      {splashDone && !updateRequired && showOnboarding === true && (
         <View style={[StyleSheet.absoluteFillObject, { zIndex: 1000 }]}>
           <OnboardingScreen onDone={handleOnboardingDone} replay={onboardingReplay} />
         </View>
       )}
 
       {/* PWA install banner — floats above tab bar, shown after loading */}
-      {!showLoading && !updateRequired && !tabBarHidden && <AddToHomeScreen />}
+      {splashDone && !updateRequired && !tabBarHidden && <AddToHomeScreen />}
 
       {/* Old Jamestown story detail — opened from either the Home card or
           the News archive list, so it's rendered once here rather than
@@ -264,7 +290,7 @@ export default function RootLayout() {
     document.head.appendChild(s);
   }, []);
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     DMSans_400Regular,
     DMSans_500Medium,
     DMSans_600SemiBold,
@@ -277,9 +303,11 @@ export default function RootLayout() {
     Editorial: DMSans_800ExtraBold, // article headlines, hero titles
   });
 
+  // Hidden by AppLayout once the first real frame is ready, not on fonts
+  // alone. A font error would otherwise leave the splash up for good.
   useEffect(() => {
-    if (fontsLoaded) SplashScreen.hideAsync();
-  }, [fontsLoaded]);
+    if (fontError) dismissBootSplash();
+  }, [fontError]);
 
   // Web: render the app only after mount. The static export renders in Node,
   // where expo-audio's useAudioPlayer (RadioProvider) calls `new Audio()` and

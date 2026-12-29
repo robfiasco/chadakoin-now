@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npx expo export --platform web && node lib/buildLegalPages.mjs dist",
+  "buildCommand": "npx expo export --platform web && node lib/buildLegalPages.mjs dist && node lib/copySplashAssets.mjs dist",
   "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,

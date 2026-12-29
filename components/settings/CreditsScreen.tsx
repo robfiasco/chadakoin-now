@@ -1,5 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '../../lib/ThemeContext';
+import { openLink } from '../../lib/openLink';
+import { PHOTO_CREDIT } from '../AppLoadingScreen';
 import { dark } from '../../lib/colors';
 import { SettingsSubpage, subpageText } from './SettingsSubpage';
 
@@ -18,6 +22,7 @@ const GROUPS: { title: string; items: string[] }[] = [
 ];
 
 export function CreditsScreen({ onBack }: { onBack: () => void }) {
+  const { theme } = useTheme();
   return (
     <SettingsSubpage title="Data sources & credits" onBack={onBack}>
       <Text style={subpageText.muted}>
@@ -31,6 +36,20 @@ export function CreditsScreen({ onBack }: { onBack: () => void }) {
           ))}
         </View>
       ))}
+      <View style={s.group}>
+        <Text style={subpageText.heading} accessibilityRole="header">Photos</Text>
+        <Text style={s.item}>
+          Loading screen: “{PHOTO_CREDIT.title}” by {PHOTO_CREDIT.author}, licensed CC BY-SA 4.0. Cropped and recolored.
+        </Text>
+        <TouchableOpacity onPress={() => openLink(PHOTO_CREDIT.photoUrl)} activeOpacity={0.7} style={s.link} accessibilityRole="link">
+          <Text style={[s.linkText, { color: theme.acc }]}>Photo on Wikimedia Commons</Text>
+          <Ionicons name="open-outline" size={13} color={theme.acc} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => openLink(PHOTO_CREDIT.licenseUrl)} activeOpacity={0.7} style={s.link} accessibilityRole="link">
+          <Text style={[s.linkText, { color: theme.acc }]}>CC BY-SA 4.0 license</Text>
+          <Ionicons name="open-outline" size={13} color={theme.acc} />
+        </TouchableOpacity>
+      </View>
     </SettingsSubpage>
   );
 }
@@ -38,4 +57,6 @@ export function CreditsScreen({ onBack }: { onBack: () => void }) {
 const s = StyleSheet.create({
   group: { gap: 4, paddingTop: 14, borderTopWidth: 1, borderTopColor: dark.border },
   item: { fontFamily: 'Outfit', fontSize: 14, color: dark.text.primary, lineHeight: 21 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
+  linkText: { fontFamily: 'Outfit', fontSize: 14, fontWeight: '600' },
 });

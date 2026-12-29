@@ -1,249 +1,285 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, Animated, StyleSheet, Dimensions, ActivityIndicator, Platform } from 'react-native';
+import {
+  View, Text, Image, Animated, Easing, StyleSheet, Platform, TouchableOpacity,
+  ImageSourcePropType, LayoutChangeEvent,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { MapGridBackground } from './MapGridBackground';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/ThemeContext';
+import { ThemeId } from '../lib/themes';
+import { WARN_COLOR } from '../lib/colors';
+import { useReducedMotion } from '../lib/useReducedMotion';
+import { SECTION_KEYS, SectionKey, SectionState } from '../hooks/useCivicData';
 
-const { width: SCREEN_W } = Dimensions.get('window');
+// Pre-rendered per theme (grayscale West Third Street, shadows blended into
+// the theme's bg, faint accent wash, top darkening and bottom fade baked
+// in), so nothing is tinted or filtered here. Static table: Metro can't
+// bundle a dynamic require.
+const SPLASH_PHOTOS: Record<ThemeId, ImageSourcePropType> = {
+  green:     require('../assets/splash/splash-west-third-green.jpg'),
+  solar:     require('../assets/splash/splash-west-third-solar.jpg'),
+  dahlstrom: require('../assets/splash/splash-west-third-dahlstrom.jpg'),
+  violet:    require('../assets/splash/splash-west-third-violet.jpg'),
+  crescent:  require('../assets/splash/splash-west-third-crescent.jpg'),
+  aldos:     require('../assets/splash/splash-west-third-aldos.jpg'),
+  swede:     require('../assets/splash/splash-west-third-swede.jpg'),
+  lake:      require('../assets/splash/splash-west-third-lake.jpg'),
+  niteline:  require('../assets/splash/splash-west-third-niteline.jpg'),
+};
 
-const STATUS_MESSAGES = [
-  'Scanning local feeds...',
-  'Checking the weather...',
-  'Tuning in to Jamestown...',
-  'Loading city pulse...',
-  'Almost ready...',
+// The production web build also copies these to /splash/ (vercel.json), the
+// URL the pre-JS splash in +html.tsx already loaded, so the photo is one
+// download and appears in the same frame.
+function photoFor(id: ThemeId): ImageSourcePropType {
+  if (Platform.OS === 'web' && !__DEV__) return { uri: `/splash/splash-west-third-${id}.jpg` };
+  return SPLASH_PHOTOS[id];
+}
+
+export const PHOTO_CREDIT = {
+  short: 'Photo: Andre Carrotflower · CC BY-SA 4.0 · edited',
+  title: 'Jamestown Downtown Historic District – West Third Street',
+  author: 'Andre Carrotflower',
+  photoUrl: 'https://commons.wikimedia.org/wiki/File:Jamestown_Downtown_Historic_District,_Jamestown,_New_York_-_20190916_-_04_-_West_Third_Street.jpg',
+  licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+};
+
+const PHOTO_ASPECT = 1500 / 1170;
+const AFTER_CONTINUE_MS = 8_000;   // offer "Continue to Home"
+const AUTO_CONTINUE_MS = 12_000;   // go on without the slow rows
+
+const ROWS: { key: SectionKey; label: string }[] = [
+  { key: 'weather', label: 'Weather' },
+  { key: 'alerts',  label: 'City alerts' },
+  { key: 'news',    label: 'News' },
+  { key: 'events',  label: 'Events' },
+  { key: 'notices', label: 'City notices' },
 ];
 
-// Mirrors the bottom tab bar in app/_layout.tsx (TABS) — kept as a local
-// copy since that array isn't exported and this is presentational only.
-const PAGES: { label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { label: 'Home',   icon: 'home-outline' },
-  { label: 'Sports', icon: 'trophy-outline' },
-  { label: 'News',   icon: 'newspaper-outline' },
-  { label: 'Events', icon: 'calendar-outline' },
-  { label: 'Visit',  icon: 'map-outline' },
-];
-
-export function AppLoadingScreen({
-  isAppReady = false,
-  skipIntro = false,
-  onFinished,
-}: {
-  isAppReady?: boolean;
-  skipIntro?: boolean;
-  onFinished?: () => void;
-}) {
-  const { theme } = useTheme();
-
-  const [statusIdx, setStatusIdx]       = useState(0);
-  const [sequenceDone, setSequenceDone] = useState(false);
-  const [statusReady, setStatusReady]   = useState(false);
-  const [checkedCount, setCheckedCount] = useState(0);
-
-  const screenFade = useRef(new Animated.Value(0)).current;
-  const exitAnim   = useRef(new Animated.Value(1)).current;
-  const textFade   = useRef(new Animated.Value(0)).current;
-  const statusFade = useRef(new Animated.Value(0)).current;
-  const pagesFade  = useRef(new Animated.Value(0)).current;
-  const glowAnim   = useRef(new Animated.Value(0)).current;
-
-  // "NOW" breathes like a neon sign that's lit and running — glow radius
-  // pulses continuously; textShadowRadius isn't a native-driver-supported
-  // prop, so this animation stays on the JS thread (useNativeDriver: false).
+function Spinner({ size, color }: { size: number; color: string }) {
+  const spin = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(glowAnim, { toValue: 1, duration: 1400, useNativeDriver: false }),
-        Animated.timing(glowAnim, { toValue: 0, duration: 1400, useNativeDriver: false }),
-      ])
-    );
+    if (reduceMotion) return;
+    const loop = Animated.loop(Animated.timing(spin, {
+      toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web',
+    }));
     loop.start();
     return () => loop.stop();
+  }, [reduceMotion]);
+  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  return (
+    <Animated.View style={{
+      width: size, height: size, borderRadius: size / 2, borderWidth: 2,
+      borderColor: 'rgba(255,255,255,0.17)', borderTopColor: color,
+      transform: [{ rotate }],
+    }} />
+  );
+}
+
+export function AppLoadingScreen({
+  sections, retrySection, onFinished, onPhotoReady,
+}: {
+  sections: Record<SectionKey, SectionState>;
+  retrySection: (key: SectionKey) => void;
+  onFinished: () => void;
+  onPhotoReady?: () => void;
+}) {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
+  // The web build sits in a phone frame on desktop, so measure the frame
+  // rather than trusting the window size.
+  const [box, setBox] = useState<{ w: number; h: number } | null>(null);
+  const [elapsed, setElapsed] = useState<'early' | 'offer' | 'auto'>('early');
+  const finished = useRef(false);
+  const glow = useRef(new Animated.Value(0)).current;
+
+  const doneCount = SECTION_KEYS.filter(k => sections[k].status === 'done').length;
+  const allDone = doneCount === SECTION_KEYS.length;
+  const essentialsDone = sections.weather.status === 'done' && sections.alerts.status === 'done';
+
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    onFinished();
+  };
+
+  useEffect(() => {
+    const offer = setTimeout(() => setElapsed('offer'), AFTER_CONTINUE_MS);
+    const auto = setTimeout(() => setElapsed('auto'), AUTO_CONTINUE_MS);
+    return () => { clearTimeout(offer); clearTimeout(auto); };
   }, []);
 
-  // Fade in on mount, mark sequence done after intro. Repeat web visitors
-  // (skipIntro) get the branded animation collapsed to near-nothing — but
-  // the overlay itself still stays up until isAppReady, below. Only the
-  // cosmetic minimum-splash-time is skipped, never the actual data gate:
-  // that's what used to let people through to a skeleton-filled Home when
-  // "skip loading screen for repeat visitors" was implemented as skipping
-  // the overlay outright instead of just its fixed intro delay.
+  // All five in: straight to Home, no hold. After ~12 s, weather and alerts
+  // are enough; Home shows its own retry for the rest.
   useEffect(() => {
-    const introDuration = skipIntro ? 60 : 1400;
-    Animated.timing(screenFade, { toValue: 1, duration: skipIntro ? 150 : 700, useNativeDriver: Platform.OS !== 'web' }).start();
-    Animated.timing(textFade,   { toValue: 1, duration: skipIntro ? 150 : 900, delay: skipIntro ? 0 : 400, useNativeDriver: Platform.OS !== 'web' }).start();
-    const t = setTimeout(() => setSequenceDone(true), introDuration);
-    return () => clearTimeout(t);
-  }, []);
+    if (allDone || (elapsed === 'auto' && essentialsDone)) finish();
+  }, [allDone, essentialsDone, elapsed]);
 
-  // Status messages + page checklist appear once sequence is done
+  // "NOW" breathes like the old splash's neon (JS thread: textShadowRadius
+  // isn't native-driver animatable).
   useEffect(() => {
-    if (!sequenceDone) return;
-    Animated.timing(statusFade, { toValue: 1, duration: 500, useNativeDriver: Platform.OS !== 'web' }).start();
-    Animated.timing(pagesFade,  { toValue: 1, duration: 500, delay: 150, useNativeDriver: Platform.OS !== 'web' }).start();
-    const interval = setInterval(() => setStatusIdx(i => (i + 1) % STATUS_MESSAGES.length), 2400);
-    // Checklist rows tick from spinner to checkmark one at a time — a
-    // reassuring sense of progress. Not wired to per-tab load state (the
-    // app loads its data as one batch), so this is a paced reveal rather
-    // than literal per-page telemetry.
-    const rowTimer = setInterval(() => {
-      setCheckedCount(c => (c < PAGES.length ? c + 1 : c));
-    }, 420);
-    return () => { clearInterval(interval); clearInterval(rowTimer); };
-  }, [sequenceDone]);
+    if (reduceMotion) { glow.setValue(0.5); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 1400, useNativeDriver: false }),
+      Animated.timing(glow, { toValue: 0, duration: 1400, useNativeDriver: false }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [reduceMotion]);
 
-  // Exit: fade out when app is ready
-  useEffect(() => {
-    if (!sequenceDone || !isAppReady) return;
-    setStatusReady(true);
-    setCheckedCount(PAGES.length); // never exit mid-spin on a row
-    const t = setTimeout(() => {
-      Animated.timing(exitAnim, { toValue: 0, duration: 420, useNativeDriver: Platform.OS !== 'web' })
-        .start(() => onFinished?.());
-    }, 350);
-    return () => clearTimeout(t);
-  }, [sequenceDone, isAppReady]);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setBox(prev => (prev && prev.w === width && prev.h === height ? prev : { w: width, h: height }));
+  };
 
-  const statusText = statusReady
-    ? 'READY'
-    : sequenceDone ? STATUS_MESSAGES[statusIdx] : 'Initializing...';
+  const container = [styles.container, { backgroundColor: theme.bg }];
+  if (!box) return <View style={container} onLayout={onLayout} />;
 
-  // Matches whichever theme the user picked in Settings, instead of a
-  // fixed gold (day) / blue (night) split — same map artwork for everyone,
-  // accent color now follows theme.acc like the rest of the app does.
-  const accent      = theme.acc;
-  const titleClr    = '#ffffff';
-  const subtitleClr = `rgba(${theme.accRGB},0.85)`;
-  const dividerClr  = `rgba(${theme.accRGB},0.4)`;
-  const kickerClr   = `rgba(${theme.accRGB},0.55)`;
-  const statusClr   = `rgba(${theme.accRGB},0.75)`;
-  const rowLabelClr = 'rgba(255,255,255,0.9)';
+  // Laid out on a 390×844 reference and scaled with the width.
+  const s = Math.min(box.w / 390, 1.2);
+  const showContinue = elapsed !== 'early' && !allDone;
+  const photoH = box.w * PHOTO_ASPECT;
+  const rowH = Math.max(46, 51 * s);
+  const cardH = ROWS.length * rowH + 2;
+  const contentH = 22 * s + 14 * s + 3 + 15 * s + cardH;
+  const bottomH = insets.bottom + 18 + 14 * s + (showContinue ? 48 : 0);
+  // The block starts just inside the photo's baked-in bottom fade. On short
+  // screens it moves up and the photo moves with it, so the fade still
+  // meets the block instead of ending in a hard edge.
+  const idealTop = photoH - 26 * s;
+  const contentTop = Math.min(idealTop, box.h - bottomH - contentH - 12);
+  const photoTop = Math.min(0, contentTop - idealTop);
+  const wordmarkTop = Math.max(insets.top + 8, 50 * s);
+  const titleSize = 37 * s;
 
   return (
-    <Animated.View style={[styles.container, { opacity: exitAnim, backgroundColor: '#060e18' }]}>
-      <MapGridBackground />
+    <View style={container} onLayout={onLayout} accessibilityViewIsModal>
+      <Image
+        source={photoFor(theme.id)}
+        style={{ position: 'absolute', top: photoTop, left: 0, width: box.w, height: photoH }}
+        resizeMode="cover"
+        accessible={false}
+        onLoad={onPhotoReady}
+        onError={onPhotoReady}
+      />
 
-      <Animated.View style={[styles.inner, { opacity: screenFade }]}>
-
-        <Text style={[styles.kicker, { color: kickerClr }]}>CHAUTAUQUA LAKE</Text>
-
-        <Animated.View style={[styles.textWrap, { opacity: textFade }]}>
-          <Text style={[styles.title, { color: titleClr }]}>CHADAKOIN</Text>
-          <Animated.Text
-            style={[
-              styles.title,
-              {
-                color: accent,
-                textShadowColor: accent,
-                textShadowOffset: { width: 0, height: 0 },
-                textShadowRadius: glowAnim.interpolate({ inputRange: [0, 1], outputRange: [4, 18] }),
-              },
-            ]}
-          >
-            NOW
-          </Animated.Text>
-          <View style={[styles.divider, { backgroundColor: dividerClr }]} />
-          <Text style={[styles.subtitle, { color: subtitleClr }]}>JAMESTOWN · NEW YORK</Text>
-        </Animated.View>
-
-        {/* Status line */}
-        <Animated.Text style={[styles.status, { color: statusClr, opacity: statusFade }]}>
-          {statusText}
+      <View style={[styles.wordmark, { top: wordmarkTop }]} accessibilityRole="header" accessibilityLabel="Chadakoin Now">
+        <Text style={[styles.title, { fontSize: titleSize, lineHeight: 46 * s, letterSpacing: 4.5 * s }]}>CHADAKOIN</Text>
+        <Animated.Text
+          style={[styles.title, {
+            fontSize: titleSize, lineHeight: 46 * s, letterSpacing: 4.5 * s,
+            color: theme.acc, textShadowColor: theme.acc, textShadowOffset: { width: 0, height: 0 },
+            textShadowRadius: glow.interpolate({ inputRange: [0, 1], outputRange: [4, 18] }),
+          }]}
+        >
+          NOW
         </Animated.Text>
+      </View>
 
-        {/* Page checklist */}
-        <Animated.View style={[styles.pageList, { opacity: pagesFade }]}>
-          {PAGES.map((page, i) => {
-            const done = i < checkedCount;
+      <View style={{ position: 'absolute', top: contentTop, left: 28 * s, right: 28 * s }}>
+        <View style={[styles.headRow, { height: 22 * s }]}>
+          <Text style={[styles.headText, { fontSize: 15 * s }]}>Loading today’s Jamestown</Text>
+          <Text style={[styles.headCount, { fontSize: 15 * s }]}>{doneCount} of {SECTION_KEYS.length}</Text>
+        </View>
+
+        <View
+          style={[styles.bar, { marginTop: 14 * s, gap: 5 * s }]}
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: SECTION_KEYS.length, now: doneCount }}
+        >
+          {SECTION_KEYS.map((k, i) => (
+            <View key={k} style={[styles.segment, { backgroundColor: i < doneCount ? theme.acc : 'rgba(255,255,255,0.17)' }]} />
+          ))}
+        </View>
+
+        <View style={[styles.card, {
+          marginTop: 15 * s, borderRadius: 16 * s,
+          backgroundColor: `rgba(${theme.accRGB},0.055)`, borderColor: `rgba(${theme.accRGB},0.25)`,
+        }]}>
+          {ROWS.map((row, i) => {
+            const sec = sections[row.key];
+            const iconSize = 20 * s;
+            const valueText = sec.status === 'loading' ? 'Loading'
+              : sec.status === 'failed' ? 'Unavailable'
+              : sec.summary ?? 'Loaded';
             return (
-              <View key={page.label} style={styles.pageRow}>
-                <Ionicons name={page.icon} size={17} color={accent} style={styles.pageIcon} />
-                <Text style={[styles.pageLabel, { color: rowLabelClr }]}>{page.label}</Text>
-                {done ? (
-                  <Ionicons name="checkmark-circle-outline" size={19} color={accent} />
-                ) : (
-                  <ActivityIndicator size="small" color={accent} />
-                )}
+              <View key={row.key}>
+                {i > 0 && <View style={[styles.divider, { marginHorizontal: 18 * s }]} />}
+                <View
+                  style={[styles.row, { height: rowH, paddingHorizontal: 18 * s, gap: 14 * s }]}
+                  accessible
+                  accessibilityLabel={`${row.label}, ${valueText}`}
+                >
+                  <View style={{ width: iconSize, alignItems: 'center' }}>
+                    {sec.status === 'loading' ? <Spinner size={iconSize - 1} color={theme.acc} />
+                      : sec.status === 'done' ? <Ionicons name="checkmark-circle" size={iconSize + 2} color={theme.acc} />
+                      : <Ionicons name="alert-circle-outline" size={iconSize + 2} color={WARN_COLOR} />}
+                  </View>
+                  <Text style={[styles.rowLabel, { fontSize: 16 * s }]} numberOfLines={1}>{row.label}</Text>
+                  <Text
+                    style={[styles.rowValue, { fontSize: 14.5 * s }, row.key === 'weather' && sec.status === 'done' && { color: theme.acc }]}
+                    numberOfLines={1}
+                  >
+                    {valueText}
+                  </Text>
+                  {sec.status === 'failed' && (
+                    <TouchableOpacity
+                      onPress={() => retrySection(row.key)}
+                      activeOpacity={0.7}
+                      style={[styles.retry, { height: 30 * s, paddingHorizontal: 13 * s }]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Retry ${row.label.toLowerCase()}`}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                    >
+                      <Text style={[styles.retryText, { fontSize: 14 * s }]}>Retry</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </View>
             );
           })}
-        </Animated.View>
+        </View>
 
-      </Animated.View>
-    </Animated.View>
+        {showContinue && (
+          <TouchableOpacity onPress={finish} activeOpacity={0.7} style={styles.continue} accessibilityRole="button">
+            <Text style={[styles.continueText, { color: theme.acc, fontSize: 15 * s }]}>Continue to Home</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      <Text
+        style={[styles.credit, { bottom: insets.bottom + 18, fontSize: 10.5 * s }]}
+        {...(Platform.OS === 'web'
+          ? { href: PHOTO_CREDIT.photoUrl, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' }, accessibilityRole: 'link' }
+          : {}) as object}
+      >
+        {PHOTO_CREDIT.short}
+      </Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inner: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  kicker: {
-    marginBottom: 28,
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 11,
-    letterSpacing: 3,
-    textAlign: 'center',
-  },
-  textWrap: {
-    alignItems: 'center',
-  },
-  title: {
-    fontFamily: 'SpaceGrotesk_700Bold',
-    fontSize: 34,
-    letterSpacing: 4,
-    textAlign: 'center',
-    lineHeight: 42,
-  },
-  divider: {
-    width: 64,
-    height: 1,
-    marginTop: 16,
-    marginBottom: 14,
-  },
-  subtitle: {
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 11,
-    letterSpacing: 2.5,
-    textAlign: 'center',
-    textTransform: 'uppercase',
-  },
-  status: {
-    marginTop: 44,
-    fontFamily: 'DMSans_700Bold',
-    fontSize: 13,
-    letterSpacing: 2,
-    textAlign: 'center',
-    textTransform: 'uppercase',
-  },
-  pageList: {
-    marginTop: 20,
-    width: Math.min(SCREEN_W - 64, 300),
-    gap: 10,
-  },
-  pageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-  },
-  pageIcon: { width: 18 },
-  pageLabel: {
-    flex: 1,
-    fontFamily: 'DMSans_500Medium',
-    fontSize: 15,
+  container: { ...StyleSheet.absoluteFillObject, zIndex: 999, overflow: 'hidden' },
+  wordmark: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  title: { fontFamily: 'SpaceGrotesk_700Bold', color: '#fff', textAlign: 'center' },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headText: { fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.95)' },
+  headCount: { fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.75)' },
+  bar: { flexDirection: 'row' },
+  segment: { flex: 1, height: 3, borderRadius: 1.5 },
+  card: { borderWidth: 1, overflow: 'hidden' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.1)' },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  rowLabel: { flex: 1, fontFamily: 'DMSans_500Medium', color: '#fff' },
+  rowValue: { fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.75)', flexShrink: 1 },
+  retry: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 999, justifyContent: 'center' },
+  retryText: { fontFamily: 'DMSans_500Medium', color: '#fff' },
+  continue: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 4 },
+  continueText: { fontFamily: 'DMSans_600SemiBold' },
+  credit: {
+    position: 'absolute', left: 16, right: 16, textAlign: 'center',
+    fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.45)',
   },
 });
