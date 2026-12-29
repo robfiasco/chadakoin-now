@@ -97,7 +97,7 @@ function NowPlayingBar({ activePage }: { activePage: number }) {
 
 function AppLayout() {
   const { theme, themeReady } = useTheme();
-  const { boot, sections, retrySection } = useCivic();
+  const { boot, sections } = useCivic();
   const { required: updateRequired, storeUrl } = useUpdateCheck();
   const { selectedStory, closeStory } = useOldJamestown();
   const [activePage, setActivePage] = useState(0);
@@ -246,7 +246,7 @@ function AppLayout() {
 
       {/* Opaque, over a fully rendered Home; removed in one frame when done. */}
       {showLoading && (
-        <AppLoadingScreen sections={sections} retrySection={retrySection} onPhotoReady={() => setSplashPhotoReady(true)} onFinished={() => setShowLoading(false)} />
+        <AppLoadingScreen sections={sections} onPhotoReady={() => setSplashPhotoReady(true)} onFinished={() => setShowLoading(false)} />
       )}
 
       {/* Update-required overlay — takes priority over onboarding; an

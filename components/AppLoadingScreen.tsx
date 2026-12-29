@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, Animated, Easing, StyleSheet, Platform, TouchableOpacity,
+  View, Text, Image, Animated, Easing, StyleSheet, Platform,
   ImageSourcePropType, LayoutChangeEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,8 +46,20 @@ export const PHOTO_CREDIT = {
 };
 
 const PHOTO_ASPECT = 1500 / 1170;
-const AFTER_CONTINUE_MS = 8_000;   // offer "Continue to Home"
-const AUTO_CONTINUE_MS = 12_000;   // go on without the slow rows
+const MUTED_CHECK = 'rgba(255,255,255,0.6)';
+// Hard cap: anything still loading by then keeps loading in the background
+// and fills in on Home.
+const MAX_SPLASH_MS = 10_000;
+
+// "Saved 2h ago" for a section served from a saved copy.
+function savedLabel(at: number | null | undefined): string {
+  if (!at) return 'Saved copy';
+  const min = Math.max(0, Math.round((Date.now() - at) / 60_000));
+  if (min < 1) return 'Saved just now';
+  if (min < 60) return `Saved ${min}m ago`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `Saved ${h}h ago` : `Saved ${Math.round(h / 24)}d ago`;
+}
 
 const ROWS: { key: SectionKey; label: string }[] = [
   { key: 'weather', label: 'Weather' },
@@ -79,27 +91,23 @@ function Spinner({ size, color }: { size: number; color: string }) {
 }
 
 export function AppLoadingScreen({
-  sections, retrySection, onFinished, onPhotoReady,
+  sections, onFinished, onPhotoReady,
 }: {
   sections: Record<SectionKey, SectionState>;
-  retrySection: (key: SectionKey) => void;
   onFinished: () => void;
   onPhotoReady?: () => void;
 }) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const reduceMotion = useReducedMotion();
   // The web build sits in a phone frame on desktop, so measure the frame
   // rather than trusting the window size.
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
-  const [elapsed, setElapsed] = useState<'early' | 'offer' | 'auto'>('early');
   const finished = useRef(false);
-  // 0 → 1 as "Continue to Home" makes room (eases instead of jumping).
-  const continueShift = useRef(new Animated.Value(0)).current;
 
   const doneCount = SECTION_KEYS.filter(k => sections[k].status === 'done').length;
-  const allDone = doneCount === SECTION_KEYS.length;
-  const essentialsDone = sections.weather.status === 'done' && sections.alerts.status === 'done';
+  // Settled = done (live or saved) or failed. Nothing waits on a failed row;
+  // Home has a Retry for each one.
+  const allSettled = SECTION_KEYS.every(k => sections[k].status !== 'loading');
 
   const finish = () => {
     if (finished.current) return;
@@ -107,27 +115,11 @@ export function AppLoadingScreen({
     onFinished();
   };
 
+  useEffect(() => { if (allSettled) finish(); }, [allSettled]);
   useEffect(() => {
-    const offer = setTimeout(() => setElapsed('offer'), AFTER_CONTINUE_MS);
-    const auto = setTimeout(() => setElapsed('auto'), AUTO_CONTINUE_MS);
-    return () => { clearTimeout(offer); clearTimeout(auto); };
+    const t = setTimeout(finish, MAX_SPLASH_MS);
+    return () => clearTimeout(t);
   }, []);
-
-  // All five in: straight to Home, no hold. After ~12 s, weather and alerts
-  // are enough; Home shows its own retry for the rest.
-  useEffect(() => {
-    if (allDone || (elapsed === 'auto' && essentialsDone)) finish();
-  }, [allDone, essentialsDone, elapsed]);
-
-  const showContinue = elapsed !== 'early' && !allDone;
-  useEffect(() => {
-    Animated.timing(continueShift, {
-      toValue: showContinue ? 1 : 0,
-      duration: reduceMotion ? 0 : 250,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, [showContinue]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -145,23 +137,19 @@ export function AppLoadingScreen({
   const cardH = ROWS.length * rowH + 2;
   const contentH = 22 * s + 14 * s + 3 + 15 * s + cardH;
   const bottomH = insets.bottom + 18 + 14 * s;
-  const CONTINUE_H = 48;
   // The block starts just inside the photo's baked-in bottom fade. On short
   // screens it moves up and the photo moves with it, so the fade still
   // meets the block instead of ending in a hard edge.
   const idealTop = photoH - 26 * s;
   const contentTop = Math.min(idealTop, box.h - bottomH - contentH - 12);
   const photoTop = Math.min(0, contentTop - idealTop);
-  // Extra lift once "Continue to Home" needs its row (0 on tall screens).
-  const continueLift = contentTop - Math.min(idealTop, box.h - bottomH - CONTINUE_H - contentH - 12);
-  const lift = { transform: [{ translateY: continueShift.interpolate({ inputRange: [0, 1], outputRange: [0, -continueLift] }) }] };
   const wordmarkTop = Math.max(insets.top + 8, WM.top * s);
 
   return (
     <View style={container} onLayout={onLayout} accessibilityViewIsModal>
-      <Animated.Image
+      <Image
         source={photoFor(theme.id)}
-        style={[{ position: 'absolute', top: photoTop, left: 0, width: box.w, height: photoH }, lift]}
+        style={{ position: 'absolute', top: photoTop, left: 0, width: box.w, height: photoH }}
         resizeMode="cover"
         accessible={false}
         onLoad={onPhotoReady}
@@ -201,7 +189,7 @@ export function AppLoadingScreen({
         </View>
       </View>
 
-      <Animated.View style={[{ position: 'absolute', top: contentTop, left: 28 * s, right: 28 * s }, lift]}>
+      <View style={{ position: 'absolute', top: contentTop, left: 28 * s, right: 28 * s }}>
         <View style={[styles.headRow, { height: 22 * s }]}>
           <Text style={[styles.headText, { fontSize: 15 * s }]}>Loading today’s Jamestown</Text>
           <Text style={[styles.headCount, { fontSize: 15 * s }]}>{doneCount} of {SECTION_KEYS.length}</Text>
@@ -226,7 +214,10 @@ export function AppLoadingScreen({
             const iconSize = 20 * s;
             const valueText = sec.status === 'loading' ? 'Loading'
               : sec.status === 'failed' ? 'Unavailable'
+              : sec.saved ? savedLabel(sec.savedAt)
               : sec.summary ?? 'Loaded';
+            // A saved copy is done but not live: same check, muted.
+            const checkColor = sec.saved ? MUTED_CHECK : theme.acc;
             return (
               <View key={row.key}>
                 {i > 0 && <View style={[styles.divider, { marginHorizontal: 18 * s }]} />}
@@ -237,7 +228,7 @@ export function AppLoadingScreen({
                 >
                   <View style={{ width: iconSize, alignItems: 'center' }}>
                     {sec.status === 'loading' ? <Spinner size={iconSize - 1} color={theme.acc} />
-                      : sec.status === 'done' ? <Ionicons name="checkmark-circle" size={iconSize + 2} color={theme.acc} />
+                      : sec.status === 'done' ? <Ionicons name="checkmark-circle" size={iconSize + 2} color={checkColor} />
                       : <Ionicons name="alert-circle-outline" size={iconSize + 2} color={WARN_COLOR} />}
                   </View>
                   <Text style={[styles.rowLabel, { fontSize: 16 * s }]} numberOfLines={1}>{row.label}</Text>
@@ -247,32 +238,13 @@ export function AppLoadingScreen({
                   >
                     {valueText}
                   </Text>
-                  {sec.status === 'failed' && (
-                    <TouchableOpacity
-                      onPress={() => retrySection(row.key)}
-                      activeOpacity={0.7}
-                      style={[styles.retry, { height: 30 * s, paddingHorizontal: 13 * s }]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Retry ${row.label.toLowerCase()}`}
-                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                    >
-                      <Text style={[styles.retryText, { fontSize: 14 * s }]}>Retry</Text>
-                    </TouchableOpacity>
-                  )}
                 </View>
               </View>
             );
           })}
         </View>
 
-        {showContinue && (
-          <Animated.View style={{ opacity: continueShift }}>
-            <TouchableOpacity onPress={finish} activeOpacity={0.7} style={styles.continue} accessibilityRole="button">
-              <Text style={[styles.continueText, { color: theme.acc, fontSize: 15 * s }]}>Continue to Home</Text>
-            </TouchableOpacity>
-          </Animated.View>
-        )}
-      </Animated.View>
+      </View>
 
       <Text
         style={[styles.credit, { bottom: insets.bottom + 18, fontSize: 10.5 * s }]}
@@ -307,10 +279,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   rowLabel: { flex: 1, fontFamily: 'DMSans_500Medium', color: '#fff' },
   rowValue: { fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.75)', flexShrink: 1 },
-  retry: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 999, justifyContent: 'center' },
-  retryText: { fontFamily: 'DMSans_500Medium', color: '#fff' },
-  continue: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginTop: 4 },
-  continueText: { fontFamily: 'DMSans_600SemiBold' },
   credit: {
     position: 'absolute', left: 16, right: 16, textAlign: 'center',
     fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.45)',
