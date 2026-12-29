@@ -624,8 +624,8 @@ async function fetchAlerts(): Promise<AlertsData> {
     // Water main breaks / boil-water notices are safety-relevant — a fetch
     // failure must never silently render as "no alerts." Fall back to the
     // last successful fetch, however old, rather than an empty default.
-    const stale = await getStaleCached<AlertsData>('alerts');
-    if (stale) return { ...stale.data, stale: true, staleAsOf: stale.timestamp };
+    // The alerts loader falls back to the last good copy (and marks the
+    // section failed), so this only reports the failure.
     throw new Error('BPU alerts unavailable');
   }
 }
@@ -1665,8 +1665,13 @@ function mergeNews(main: NewsItem[], library: NewsItem[]): NewsItem[] {
   return [...main, ...library.filter(n => !seen.has(n.title.toLowerCase()))];
 }
 
-type SectionResult = { patch: Partial<State>; summary?: string; stale?: boolean };
-type LoadContext = { library: Promise<LibraryContent> };
+// `failed` with a patch: the section failed but there's older data to show.
+type SectionResult = { patch: Partial<State>; summary?: string; stale?: boolean; failed?: boolean };
+// `retry`: a Retry tap, which re-runs only the request that failed.
+type LoadContext = { library: Promise<LibraryContent>; retry?: boolean };
+
+// Last county alerts, reused when Retry re-runs BPU alone.
+let lastCountyAlerts: AlertItem[] = [];
 
 function freshLibrary(): Promise<LibraryContent> {
   const p = fetchLibraryContent();
@@ -1681,14 +1686,26 @@ const LOADERS: Record<SectionKey, (ctx: LoadContext) => Promise<SectionResult>> 
     const weather = await loadWeather();
     return { patch: { weather }, summary: weatherSummary(weather) };
   },
-  alerts: async () => {
-    const [bpu, county] = await Promise.allSettled([fetchAlerts(), fetchChautauquaAlerts()]);
-    if (bpu.status === 'rejected' && county.status === 'rejected') throw new Error('Alerts unavailable');
-    const alerts = mergeAlerts(
-      bpu.status === 'fulfilled' ? bpu.value : null,
-      county.status === 'fulfilled' ? county.value : [],
-    );
-    return { patch: { alerts }, summary: 'Loaded', stale: !!alerts.stale || county.status === 'rejected' };
+  // Tracks BPU: water main breaks and boil-water notices come from it, so
+  // the row is done only when BPU answers live. The county feed is extra.
+  alerts: async ({ retry }) => {
+    const countyP = retry
+      ? Promise.resolve(lastCountyAlerts)
+      : fetchChautauquaAlerts().then(c => (lastCountyAlerts = c));
+    const [bpu, county] = await Promise.allSettled([fetchAlerts(), countyP]);
+    const countyItems = county.status === 'fulfilled' ? county.value : lastCountyAlerts;
+    // A proxy-served copy (X-Proxy-Stale) means BPU itself didn't answer.
+    if (bpu.status === 'fulfilled' && !bpu.value.stale) {
+      return { patch: { alerts: mergeAlerts(bpu.value, countyItems) }, summary: 'Loaded', stale: county.status === 'rejected' };
+    }
+    let bpuData: AlertsData | null = bpu.status === 'fulfilled' ? bpu.value : null;
+    if (!bpuData) {
+      const cached = await getStaleCached<AlertsData>('alerts');
+      if (cached) bpuData = { ...cached.data, stale: true, staleAsOf: cached.timestamp };
+    }
+    // Keep showing the last known BPU alerts (with their age) plus the
+    // county's, but report the section as failed.
+    return { patch: { alerts: mergeAlerts(bpuData, countyItems) }, failed: true };
   },
   news: async ({ library }) => {
     const [main, lib] = await Promise.allSettled([fetchNews(), library]);
@@ -1723,6 +1740,7 @@ async function readSnapshot(): Promise<{ patch: Partial<State>; has: Record<Sect
   ]);
   const patch: Partial<State> = {};
   if (weather) patch.weather = weather.data;
+  if (county) lastCountyAlerts = county.data;
   if (bpu) patch.alerts = mergeAlerts(bpu.data, county?.data ?? []);
   if (notices) { patch.notices = notices.data.notices; patch.homeLimit = notices.data.homeLimit ?? Infinity; }
   if (news || library) patch.news = mergeNews(news?.data ?? [], library?.data.news ?? []);
@@ -1759,10 +1777,15 @@ export function useCivicData(): CivicData {
     try {
       const r = await LOADERS[key](ctx);
       if (run !== runs.current[key]) return;
-      hasData.current[key] = true;
+      if (!r.failed) hasData.current[key] = true;
       setState(prev => ({
         ...prev, ...r.patch,
-        sections: { ...prev.sections, [key]: { status: 'done', stale: r.stale, summary: r.summary } },
+        sections: {
+          ...prev.sections,
+          [key]: r.failed
+            ? { status: 'failed', stale: true }
+            : { status: 'done', stale: r.stale, summary: r.summary },
+        },
       }));
     } catch {
       if (run !== runs.current[key]) return;
@@ -1808,7 +1831,7 @@ export function useCivicData(): CivicData {
   }, [runSection]);
 
   const retrySection = useCallback((key: SectionKey) => {
-    runSection(key, { library: freshLibrary() });
+    runSection(key, { library: freshLibrary(), retry: true });
   }, [runSection]);
 
   // Snapshot first, then the network. A slow storage read falls back to a

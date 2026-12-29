@@ -448,8 +448,8 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
         </View>
       </SafeAreaView>
 
-      {(sections.alerts.status === 'failed' && !sections.alerts.stale) ||
-        (sections.alerts.status === 'done' && alerts.stale && alerts.staleAsOf == null) ? (
+      {/* Same rule as the loading screen's alerts row: BPU didn't answer. */}
+      {sections.alerts.status === 'failed' ? (
         <View style={styles.retryBand}>
           <SectionRetryRow label="City alerts" onRetry={() => retrySection('alerts')} />
         </View>
