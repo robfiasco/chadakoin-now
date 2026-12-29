@@ -23,3 +23,6 @@ export const dark = {
     streets:    '#fb923c',  // orange-400 — DPW / roadwork
   },
 } as const;
+
+// Muted amber for "couldn't load" states (loading screen rows, Home retry rows).
+export const WARN_COLOR = '#e3c48a';

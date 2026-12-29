@@ -499,7 +499,10 @@ function OldJamestownRow({ story, onPress }: { story: OldJamestownStory; onPress
 export default function NewsScreen() {
   const { theme } = useTheme();
   const civic = useCivic();
-  const { news, loading } = civic;
+  const { news, sections, retrySection } = civic;
+  // Only this tab's own section; a failed load says so instead of "no news".
+  const loading = sections.news.status === 'loading' && news.length === 0;
+  const failed = sections.news.status === 'failed' && news.length === 0;
   const [refreshing, setRefreshing] = useState(false);
   const [blotterOpen, setBlotterOpen] = useState(false);
   const { releasedStories, openStory } = useOldJamestown();
@@ -566,6 +569,13 @@ export default function NewsScreen() {
               </View>
             ))}
           </>
+        ) : failed ? (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>News is unavailable right now.</Text>
+            <TouchableOpacity onPress={() => retrySection('news')} activeOpacity={0.7} style={styles.retryPill} accessibilityRole="button" accessibilityLabel="Retry news">
+              <Text style={styles.retryPillText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
         ) : filtered.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Text style={styles.emptyText}>No news available right now.</Text>
@@ -653,6 +663,8 @@ const styles = StyleSheet.create({
 
   emptyWrap: { paddingTop: 40, alignItems: 'center' },
   emptyText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.55)' },
+  retryPill: { marginTop: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
+  retryPillText: { fontFamily: 'DMSans_600SemiBold', fontSize: 13, color: '#fff' },
 
   footer:   { fontFamily: 'Outfit', fontSize: 10, textAlign: 'center', marginTop: 16 },
 });

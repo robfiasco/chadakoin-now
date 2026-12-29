@@ -12,7 +12,6 @@ import { ThemedBackground } from '../components/ThemedBackground';
 import { SkeletonPulse } from '../components/SkeletonPulse';
 import { PulsingDot } from '../components/PulsingDot';
 import { useReducedMotion } from '../lib/useReducedMotion';
-import { fetchWeather, WeatherData } from '../services/weather';
 import { EventItem, NewsItem } from '../hooks/useCivicData';
 import { useCivic } from '../lib/CivicDataContext';
 import { SKUNKS_SCHEDULE } from '../lib/skunksSchedule';
@@ -34,7 +33,7 @@ import { WaterTitle } from '../components/WaterTitle';
 import { SantaHat } from '../components/holiday/SantaHat';
 import { Snowfall } from '../components/holiday/Snowfall';
 import { useHolidayTheme } from '../lib/holidayTheme';
-import { dark } from '../lib/colors';
+import { dark, WARN_COLOR } from '../lib/colors';
 import { pickTopStory } from './news';
 import { HOME_SPONSOR } from '../data/homeSponsor';
 import { getHolidayNotice } from '../data/bpuHolidays';
@@ -195,24 +194,17 @@ function eventCategoryColor(category: string): string {
   return dark.category.community;
 }
 
-// Seasonal city notices (e.g. leaf collection) come from /api/notices so
-// they can change without an App Store build. On web, a ?now= in the page
-// URL is passed through — the endpoint ignores it in production.
-async function fetchNotices(): Promise<{ notices: CityNotice[]; homeLimit: number }> {
-  const none = { notices: [], homeLimit: Infinity };
-  try {
-    const nowParam = Platform.OS === 'web' && typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('now')
-      : null;
-    const res = await fetch(apiUrl(`/api/notices${nowParam ? `?now=${encodeURIComponent(nowParam)}` : ''}`));
-    if (!res.ok) return none;
-    const json = await res.json();
-    return {
-      notices: Array.isArray(json.notices) ? json.notices : [],
-      // Missing or bad limit means "show them all", as builds before it did.
-      homeLimit: Number.isInteger(json.homeLimit) && json.homeLimit > 0 ? json.homeLimit : Infinity,
-    };
-  } catch { return none; }
+// Shown wherever a section failed with nothing cached to fall back on.
+function SectionRetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
+  return (
+    <View style={styles.retryRow}>
+      <Ionicons name="alert-circle-outline" size={16} color={WARN_COLOR} />
+      <Text style={styles.retryText}>{label} unavailable</Text>
+      <TouchableOpacity onPress={onRetry} activeOpacity={0.7} style={styles.retryPill} accessibilityRole="button" accessibilityLabel={`Retry ${label.toLowerCase()}`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+        <Text style={styles.retryPillText}>Retry</Text>
+      </TouchableOpacity>
+    </View>
+  );
 }
 
 function NoticeCard({ notice, onPress }: { notice: CityNotice; onPress: () => void }) {
@@ -272,7 +264,6 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
   // Under 360px wide (iPhone SE, 320px browsers) the header tightens so the
   // title doesn't truncate to "Chadakoin N…".
   const narrow = useWindowDimensions().width < 360;
-  const [weather, setWeather] = useState<WeatherData | null>(null);
   const [gasPrice, setGasPrice] = useState<{ regional: string | null; national: string | null; diff: number | null; period: string | null } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [cityServicesOpen, setCityServicesOpen] = useState(false);
@@ -296,8 +287,6 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
   }, []);
   const [recyclingOpen, setRecyclingOpen] = useState(false);
   const [parkingOpen, setParkingOpen] = useState(false);
-  const [notices, setNotices] = useState<CityNotice[]>([]);
-  const [noticeLimit, setNoticeLimit] = useState(Infinity);
   // Session only: Home starts collapsed on every load or launch.
   const [noticesExpanded, setNoticesExpanded] = useState(false);
   const [openNotice, setOpenNotice] = useState<CityNotice | null>(null);
@@ -345,19 +334,20 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
 
   const dateBadge = getDateBadge();
 
+  // Weather and notices come from CivicData, shared with the loading screen.
+  const { weather, notices, homeLimit: noticeLimit, sections, retrySection } = civic;
+  const newsLoading = sections.news.status === 'loading' && civic.news.length === 0;
+  const newsMissing = sections.news.status === 'failed' && civic.news.length === 0;
+  const eventsLoading = sections.events.status === 'loading' && civic.events.length === 0;
+  const eventsMissing = sections.events.status === 'failed' && civic.events.length === 0;
+
   useEffect(() => {
-    fetchWeather().then(setWeather).catch(() => {});
     fetch(apiUrl('/api/gas')).then(r => r.json()).then(setGasPrice).catch(() => {});
-    fetchNotices().then(r => { setNotices(r.notices); setNoticeLimit(r.homeLimit); });
   }, []);
 
   async function onRefresh() {
     setRefreshing(true);
-    await Promise.all([
-      fetchWeather().then(setWeather).catch(() => {}),
-      fetchNotices().then(r => { setNotices(r.notices); setNoticeLimit(r.homeLimit); }),
-      civic.refresh(),
-    ]);
+    await civic.refresh();
     setRefreshing(false);
   }
 
@@ -434,7 +424,13 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                 <SantaHat />
               </View>
             ) : <WaterTitle />}
-            <Text style={[styles.appCity, { color: theme.acc }]}>Jamestown, NY</Text>
+            <View style={styles.cityRow}>
+              <Text style={[styles.appCity, { color: theme.acc }]}>Jamestown, NY</Text>
+              {/* Background refresh of cached data; pull-to-refresh has its own spinner. */}
+              {civic.updating && !refreshing && (
+                <Text style={styles.updatingText} accessibilityLiveRegion="polite">· Updating</Text>
+              )}
+            </View>
           </View>
           <View style={[styles.headerRight, narrow && { gap: 6 }]}>
             <View style={[styles.dateBadge, narrow && styles.dateBadgeNarrow, { backgroundColor: `rgba(${theme.accRGB},0.1)`, borderColor: `rgba(${theme.accRGB},0.3)` }]}>
@@ -451,6 +447,13 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           </View>
         </View>
       </SafeAreaView>
+
+      {(sections.alerts.status === 'failed' && !sections.alerts.stale) ||
+        (sections.alerts.status === 'done' && alerts.stale && alerts.staleAsOf == null) ? (
+        <View style={styles.retryBand}>
+          <SectionRetryRow label="City alerts" onRetry={() => retrySection('alerts')} />
+        </View>
+      ) : null}
 
       {snowEmergency && (
         <View style={styles.snowBanner}>
@@ -686,6 +689,8 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                 </View>
               )}
             </>
+          ) : sections.weather.status === 'failed' ? (
+            <SectionRetryRow label="Weather" onRetry={() => retrySection('weather')} />
           ) : (
             <View style={{ gap: 10 }}>
               <SkeletonPulse width={100} height={52} borderRadius={8} accRGB={theme.accRGB} />
@@ -810,6 +815,11 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           {notices.slice(0, noticeLimit).map(n => (
             <NoticeCard key={n.id} notice={n} onPress={() => setOpenNotice(n)} />
           ))}
+          {sections.notices.status === 'failed' && notices.length === 0 && (
+            <View style={styles.todayCard}>
+              <SectionRetryRow label="City notices" onRetry={() => retrySection('notices')} />
+            </View>
+          )}
           {notices.length > noticeLimit && (
             <Expander open={noticesExpanded}>
               {notices.slice(noticeLimit).map(n => (
@@ -875,7 +885,13 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           </TouchableOpacity>
         )}
 
-        {(civic.loading || topStory) && (
+        {newsMissing && (
+          <View style={[styles.card, glassWeb]}>
+            <SectionRetryRow label="News" onRetry={() => retrySection('news')} />
+          </View>
+        )}
+
+        {(newsLoading || topStory) && (
           <>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionLabel, { color: theme.acc }]}>Top Story</Text>
@@ -896,7 +912,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
               // checking loading first would flash a skeleton over
               // perfectly good content. Only fall back to skeleton when
               // there's genuinely no story yet (first load).
-              const showSkeleton = civic.loading && !topStory;
+              const showSkeleton = newsLoading && !topStory;
               return (
                 <TouchableOpacity
                   activeOpacity={showSkeleton ? 1 : 0.85}
@@ -941,7 +957,13 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           </>
         )}
 
-        {(civic.loading || weekendEvent) && (
+        {eventsMissing && (
+          <View style={[styles.card, glassWeb]}>
+            <SectionRetryRow label="Events" onRetry={() => retrySection('events')} />
+          </View>
+        )}
+
+        {(eventsLoading || weekendEvent) && (
           <>
             <View style={styles.sectionHeader}>
               <Text style={[styles.sectionLabel, { color: theme.acc }]}>{weekendEvent ? getNextEventLabel(weekendEvent) : 'Up Next'}</Text>
@@ -979,7 +1001,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
                   </View>
                 </TouchableOpacity>
               );
-            })() : civic.loading ? (
+            })() : eventsLoading ? (
               // @ts-ignore — glassWeb mixes web-only CSS props not recognized by RN StyleProp<ViewStyle>
               <View style={[styles.card, glassWeb, { gap: 10 }]}>
                 <SkeletonPulse width="70%" height={18} borderRadius={4} accRGB={theme.accRGB} />
@@ -1308,6 +1330,13 @@ const styles = StyleSheet.create({
   // flex:1 so the notice wraps inside the strip instead of pushing the badge
   holidayStripText: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.8)', flex: 1, lineHeight: 16 },
 
+  cityRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  updatingText: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.muted },
+  retryBand: { paddingHorizontal: 16, marginBottom: 8 },
+  retryRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36 },
+  retryText: { flex: 1, fontFamily: 'Outfit', fontSize: 13, color: dark.text.primary },
+  retryPill: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
+  retryPillText: { fontFamily: 'DMSans_600SemiBold', fontSize: 13, color: dark.text.primary },
   belowTodayRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
   moreServicesLink: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingVertical: 4 },
   moreServicesText: { fontFamily: 'Outfit', fontSize: 11, color: dark.text.subtle },

@@ -729,7 +729,10 @@ const ec = StyleSheet.create({
 export default function EventsScreen() {
   const { theme } = useTheme();
   const civic = useCivic();
-  const { events, loading } = civic;
+  const { events, sections, retrySection } = civic;
+  // Only this tab's own section; a failed load says so instead of "no events".
+  const loading = sections.events.status === 'loading' && events.length === 0;
+  const failed = sections.events.status === 'failed' && events.length === 0;
   const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [adFeedbackOpen, setAdFeedbackOpen] = useState(false);
@@ -933,6 +936,13 @@ export default function EventsScreen() {
               </View>
             ))}
           </>
+        ) : failed ? (
+          <View style={styles.emptyWrap}>
+            <Text style={styles.emptyText}>Events are unavailable right now.</Text>
+            <TouchableOpacity onPress={() => retrySection('events')} activeOpacity={0.7} style={styles.retryPill} accessibilityRole="button" accessibilityLabel="Retry events">
+              <Text style={styles.retryPillText}>Retry</Text>
+            </TouchableOpacity>
+          </View>
         ) : filtered.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Ionicons name="calendar-outline" size={32} color="rgba(255,255,255,0.15)" style={{ marginBottom: 10 }} />
@@ -1004,6 +1014,8 @@ const styles = StyleSheet.create({
 
   emptyWrap: { paddingTop: 48, alignItems: 'center' },
   emptyText: { fontFamily: 'Outfit', fontSize: 14, color: 'rgba(255,255,255,0.55)' },
+  retryPill: { marginTop: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
+  retryPillText: { fontFamily: 'DMSans_600SemiBold', fontSize: 13, color: '#fff' },
 
   disclaimer: { fontFamily: 'Outfit', fontSize: 11, textAlign: 'center', color: 'rgba(255,255,255,0.55)', lineHeight: 17, marginTop: 24, marginHorizontal: 16 },
   footer:   { fontFamily: 'Outfit', fontSize: 10, textAlign: 'center', marginTop: 8 },

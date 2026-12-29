@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { AppState } from 'react-native';
 import { Platform } from 'react-native';
 import { reloadWidgetTimelines } from '../modules/widget-reload';
 import SharedGroupPreferences from 'react-native-shared-group-preferences';
@@ -6,6 +7,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { XMLParser } from 'fast-xml-parser';
 import { fetchSourceHealth } from './useSourceHealth';
 import { apiUrl } from '../lib/api';
+import { fetchWeather, WeatherData } from '../services/weather';
+import type { CityNotice } from '../components/CityNoticeDetail';
 import { RECYCLING_MATERIALS } from '../data/recyclingSchedule2026';
 import { getRecyclingSchedule, loadRecyclingSchedule } from '../lib/recyclingSchedule';
 
@@ -133,9 +136,32 @@ export interface DpwWeekUpdate {
   seasonalPdfUrl?: string;
 }
 
+// The five groups the loading screen tracks. Each settles on its own.
+export type SectionKey = 'weather' | 'alerts' | 'news' | 'events' | 'notices';
+export const SECTION_KEYS: SectionKey[] = ['weather', 'alerts', 'news', 'events', 'notices'];
+export interface SectionState {
+  status: 'loading' | 'done' | 'failed';
+  // Showing older data: a source failed and we kept the last good copy.
+  stale?: boolean;
+  summary?: string;
+}
+// 'warm': weather, alerts and notices were in the persisted cache, so Home
+// can render at once and skip the loading screen.
+export type BootMode = 'pending' | 'warm' | 'cold';
+
 export interface CivicData {
+  // True only while news or events are loading with nothing to show yet.
   loading: boolean;
   error: string | null;
+  boot: BootMode;
+  sections: Record<SectionKey, SectionState>;
+  // Any section refreshing (drives Home's "Updating" indicator).
+  updating: boolean;
+  retrySection: (key: SectionKey) => void;
+  weather: WeatherData | null;
+  notices: CityNotice[];
+  // How many notices Home shows before "Show N more" (from /api/notices).
+  homeLimit: number;
   recycling: RecyclingData;
   parking: ParkingData;
   alerts: AlertsData;
@@ -144,7 +170,7 @@ export interface CivicData {
   latestEpisode: PodcastEpisode | null;
   dpw: DpwWeekUpdate | null;
   lastUpdated: string | null;
-  refresh: () => void;
+  refresh: () => Promise<void>;
 }
 
 const FEEDS = {
@@ -190,13 +216,23 @@ const TTL = {
   news:       2 * 60 * 60 * 1000,   // 2h
   lotd:      12 * 60 * 60 * 1000,   // 12h — weekly show
   dpw:        3 * 60 * 60 * 1000,   // 3h — page updates roughly weekly
+  weather:         5 * 60 * 1000,   // 5min
+  notices:         5 * 60 * 1000,   // 5min — matches the endpoint's s-maxage
 };
 
 const EMPTY_WEEK: RecyclingWeek = { material: '—', dateRange: '—', exclusions: '', startDate: '', emoji: '♻️' };
 
-const DEFAULTS: Omit<CivicData, 'refresh'> = {
-  loading: true,
+type State = Omit<CivicData, 'refresh' | 'retrySection' | 'loading' | 'updating'>;
+
+const LOADING_SECTIONS = Object.fromEntries(SECTION_KEYS.map(k => [k, { status: 'loading' }])) as Record<SectionKey, SectionState>;
+
+const DEFAULTS: State = {
   error: null,
+  boot: 'pending',
+  sections: LOADING_SECTIONS,
+  weather: null,
+  notices: [],
+  homeLimit: Infinity,
   recycling: {
     thisWeek: EMPTY_WEEK,
     nextWeek: EMPTY_WEEK,
@@ -590,7 +626,7 @@ async function fetchAlerts(): Promise<AlertsData> {
     // last successful fetch, however old, rather than an empty default.
     const stale = await getStaleCached<AlertsData>('alerts');
     if (stale) return { ...stale.data, stale: true, staleAsOf: stale.timestamp };
-    return { hasActiveAlerts: false, activeAlerts: [], stale: true, staleAsOf: null };
+    throw new Error('BPU alerts unavailable');
   }
 }
 
@@ -599,41 +635,46 @@ async function fetchAlerts(): Promise<AlertsData> {
 // them once they've passed so they don't ship in every build.
 const CURATED_EVENTS: EventItem[] = [];
 
-async function fetchEvents(): Promise<EventItem[]> {
+// BPU board-meeting calendar. Its own function so it runs alongside the
+// other sources instead of after them.
+async function fetchBpuEvents(): Promise<EventItem[]> {
+  const res = await feedFetch(proxyUrl(FEEDS.eventsFallback));
+  if (!res.ok) throw new Error(`BPU events: ${res.status}`);
+  const items = getRssItems(await res.text());
+  const today = new Date();
+  return items
+    .filter(item => new Date(getItemText(item.pubDate)) >= today)
+    .slice(0, 6)
+    .map(item => ({
+      title: stripHtml(getItemText(item.title)),
+      startDate: getItemText(item.pubDate),
+      endDate: getItemText(item.pubDate),
+      location: 'Jamestown, NY',
+      category: 'Civic',
+      tags: ['BPU'],
+    }));
+}
+
+// `library` is shared with News so one load fetches the library feed once.
+async function fetchEvents(library: Promise<LibraryContent> = fetchLibraryContent()): Promise<EventItem[]> {
   const cached = await getCached<EventItem[]>('events_v2', TTL.events);
   if (cached) return cached;
 
-  const [wrfaEvents, libraryContent, regLennaEvents, fentonEvents, mychqEvents, jccEvents, cityEvents] = await Promise.all([
+  const settled = await Promise.allSettled([
     fetchWrfaEvents(),
-    fetchLibraryContent(),
+    library.then(l => l.events),
     fetchRegLennaEvents(),
     fetchFentonEvents(),
     fetchMychqEvents(),
     fetchJCCEvents(),
     fetchCityEvents(),
+    fetchBpuEvents(),
   ]);
-  const libraryEvents = libraryContent.events;
-
-  let bpuEvents: EventItem[] = [];
-  try {
-    const res = await feedFetch(proxyUrl(FEEDS.eventsFallback));
-    if (res.ok) {
-      const text = await res.text();
-      const items = getRssItems(text);
-      const today = new Date();
-      bpuEvents = items
-        .filter(item => new Date(getItemText(item.pubDate)) >= today)
-        .slice(0, 6)
-        .map(item => ({
-          title: stripHtml(getItemText(item.title)),
-          startDate: getItemText(item.pubDate),
-          endDate: getItemText(item.pubDate),
-          location: 'Jamestown, NY',
-          category: 'Civic',
-          tags: ['BPU'],
-        }));
-    }
-  } catch {}
+  // Every source down: report it rather than caching an empty calendar for
+  // an hour. One working source is enough to show what we have.
+  if (settled.every(r => r.status === 'rejected')) throw new Error('All event sources failed');
+  const [wrfaEvents, libraryEvents, regLennaEvents, fentonEvents, mychqEvents, jccEvents, cityEvents, bpuEvents] =
+    settled.map(r => (r.status === 'fulfilled' ? r.value : []));
 
   function dedupeKey(e: EventItem): string {
     return e.title.toLowerCase().replace(/\s+/g, '') +
@@ -813,9 +854,9 @@ async function fetchCityEvents(): Promise<EventItem[]> {
     await setCache('cityEvents', events);
     return events;
   } catch {
-    const stale = await AsyncStorage.getItem(`${CACHE_PREFIX}cityEvents`);
-    if (stale) { try { return JSON.parse(stale).data ?? []; } catch { return []; } }
-    return [];
+    const stale = await getStaleCached<EventItem[]>('cityEvents');
+    if (stale) return stale.data;
+    throw new Error('cityEvents unavailable');
   }
 }
 
@@ -886,9 +927,9 @@ async function fetchMychqEvents(): Promise<EventItem[]> {
     await setCache('mychq', events);
     return events;
   } catch {
-    const stale = await AsyncStorage.getItem(`${CACHE_PREFIX}mychq`);
-    if (stale) { try { return JSON.parse(stale).data ?? []; } catch { return []; } }
-    return [];
+    const stale = await getStaleCached<EventItem[]>('mychq');
+    if (stale) return stale.data;
+    throw new Error('mychq unavailable');
   }
 }
 
@@ -964,9 +1005,9 @@ async function fetchJCCEvents(): Promise<EventItem[]> {
     await setCache('jccEvents', result);
     return result;
   } catch {
-    const stale = await AsyncStorage.getItem(`${CACHE_PREFIX}jccEvents`);
-    if (stale) { try { return JSON.parse(stale).data ?? []; } catch { return []; } }
-    return [];
+    const stale = await getStaleCached<EventItem[]>('jccEvents');
+    if (stale) return stale.data;
+    throw new Error('jccEvents unavailable');
   }
 }
 
@@ -1029,9 +1070,9 @@ async function fetchFentonEvents(): Promise<EventItem[]> {
     await setCache('fenton', events);
     return events;
   } catch {
-    const stale = await AsyncStorage.getItem(`${CACHE_PREFIX}fenton`);
-    if (stale) { try { return JSON.parse(stale).data ?? []; } catch { return []; } }
-    return [];
+    const stale = await getStaleCached<EventItem[]>('fenton');
+    if (stale) return stale.data;
+    throw new Error('fenton unavailable');
   }
 }
 
@@ -1074,24 +1115,24 @@ async function fetchRegLennaEvents(): Promise<EventItem[]> {
     return events;
   } catch {
     // Return stale cache rather than empty — better to show old data than nothing
-    const stale = await AsyncStorage.getItem(`${CACHE_PREFIX}reglenna`);
-    if (stale) {
-      try { return JSON.parse(stale).data ?? []; } catch { return []; }
-    }
-    return [];
+    const stale = await getStaleCached<EventItem[]>('reglenna');
+    if (stale) return stale.data;
+    throw new Error('reglenna unavailable');
   }
 }
 
 async function fetchChautauquaAlerts(): Promise<AlertItem[]> {
+  const cached = await getCached<AlertItem[]>('countyAlerts', TTL.alerts);
+  if (cached) return cached;
   try {
     const res = await feedFetch(proxyUrl(FEEDS.chautauquaAlerts));
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`County alerts: ${res.status}`);
     const text = await res.text();
     const items = getRssItems(text);
 
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-    return items
+    const alerts = items
       .filter(item => {
         if (new Date(getItemText(item.pubDate ?? '')) < sevenDaysAgo) return false;
         // The county's own CMS marks each alert post with a literal status
@@ -1110,8 +1151,12 @@ async function fetchChautauquaAlerts(): Promise<AlertItem[]> {
         pubDate: getItemText(item.pubDate),
         link: getItemText(item.link),
       }));
-  } catch {
-    return [];
+    await setCache('countyAlerts', alerts);
+    return alerts;
+  } catch (e) {
+    const stale = await getStaleCached<AlertItem[]>('countyAlerts');
+    if (stale) return stale.data;
+    throw e;
   }
 }
 
@@ -1229,72 +1274,72 @@ const EVENT_KEYWORDS = /presents|to host|to perform|concert|exhibit|show|festiva
 const NOT_EVENT = /calling for|call for|seeks? (volunteers?|presenters?|applicants?)|applications? (now )?open|(now )?accepting|crime (is |are )?(down|up)|statistics|report|survey|deadline|nominations|seeking|to headline|headlines?|announces?|announced|set to (perform|appear|headline)|coming to jamestown|confirmed for|tickets? (now |go )?on sale|lineup (announced|revealed|set)|rock and roll rundown|rundown|morning show|afternoon show|evening show|weekend show|daily show|begins season|opens season|kicks off season|returns (to|for)|at a new location|new location|mobile market/i;
 
 async function fetchWrfaEvents(): Promise<EventItem[]> {
-  try {
-    const res = await feedFetch(proxyUrl(FEEDS.news));
-    if (!res.ok) return [];
-    const text = await res.text();
-    const items = getRssItems(text);
+  const res = await feedFetch(proxyUrl(FEEDS.news));
+  if (!res.ok) throw new Error(`WRFA events: ${res.status}`);
+  const text = await res.text();
+  const items = getRssItems(text);
 
-    // 14-day lookback: an article published last week may still be about an upcoming event
-    const articleCutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+  // 14-day lookback: an article published last week may still be about an upcoming event
+  const articleCutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
-    return items
-      .filter(item => !getItemText(item.title ?? '').startsWith('[LISTEN]'))
-      .filter(item => {
-        const title = getItemText(item.title ?? '');
-        return EVENT_KEYWORDS.test(title) && !NOT_EVENT.test(title);
-      })
-      .filter(item => new Date(getItemText(item.pubDate ?? '')) >= articleCutoff)
-      .slice(0, 12)
-      .map(item => {
-        const title = stripHtml(getItemText(item.title))
-          .replace(/^City of Jamestown\s+(Invites\s+Community\s+to\s+)?/i, '');
-        const t = title.toLowerCase();
+  return items
+    .filter(item => !getItemText(item.title ?? '').startsWith('[LISTEN]'))
+    .filter(item => {
+      const title = getItemText(item.title ?? '');
+      return EVENT_KEYWORDS.test(title) && !NOT_EVENT.test(title);
+    })
+    .filter(item => new Date(getItemText(item.pubDate ?? '')) >= articleCutoff)
+    .slice(0, 12)
+    .map(item => {
+      const title = stripHtml(getItemText(item.title))
+        .replace(/^City of Jamestown\s+(Invites\s+Community\s+to\s+)?/i, '');
+      const t = title.toLowerCase();
 
-        let category = 'Community';
-        let tags: string[] = [];
+      let category = 'Community';
+      let tags: string[] = [];
 
-        if (/concert|perform|recital|symphony|choir|band|music|jazz|blues/i.test(t)) {
-          category = 'Music'; tags = ['Music'];
-        } else if (/theater|theatre|play|musical|opera|presents|penzance|stage|curtain/i.test(t)) {
-          category = 'Theater'; tags = ['Theater', 'Arts'];
-        } else if (/exhibit|gallery|art show|art\s+exhibition|museum/i.test(t)) {
-          category = 'Arts'; tags = ['Arts'];
-        } else if (/festival|expo|fair|market/i.test(t)) {
-          category = 'Festival'; tags = ['Festival'];
-        } else if (/parade|celebration|ceremony|annual/i.test(t)) {
-          category = 'Community'; tags = ['Community'];
-        } else if (/fundraiser|benefit|gala|auction/i.test(t)) {
-          category = 'Fundraiser'; tags = ['Fundraiser'];
-        } else if (/lecture|forum|summit|symposium/i.test(t)) {
-          category = 'Civic'; tags = ['Civic'];
-        } else {
-          category = 'Community'; tags = ['Community'];
-        }
+      if (/concert|perform|recital|symphony|choir|band|music|jazz|blues/i.test(t)) {
+        category = 'Music'; tags = ['Music'];
+      } else if (/theater|theatre|play|musical|opera|presents|penzance|stage|curtain/i.test(t)) {
+        category = 'Theater'; tags = ['Theater', 'Arts'];
+      } else if (/exhibit|gallery|art show|art\s+exhibition|museum/i.test(t)) {
+        category = 'Arts'; tags = ['Arts'];
+      } else if (/festival|expo|fair|market/i.test(t)) {
+        category = 'Festival'; tags = ['Festival'];
+      } else if (/parade|celebration|ceremony|annual/i.test(t)) {
+        category = 'Community'; tags = ['Community'];
+      } else if (/fundraiser|benefit|gala|auction/i.test(t)) {
+        category = 'Fundraiser'; tags = ['Fundraiser'];
+      } else if (/lecture|forum|summit|symposium/i.test(t)) {
+        category = 'Civic'; tags = ['Civic'];
+      } else {
+        category = 'Community'; tags = ['Community'];
+      }
 
-        const pubDate = getItemText(item.pubDate);
-        const startDate = extractEventDate(title, pubDate);
-        return {
-          title,
-          startDate,
-          endDate: startDate,
-          location: 'Jamestown, NY',
-          category,
-          tags,
-          link: getItemText(item.link ?? '') || undefined,
-        };
-      });
-  } catch {
-    return [];
-  }
+      const pubDate = getItemText(item.pubDate);
+      const startDate = extractEventDate(title, pubDate);
+      return {
+        title,
+        startDate,
+        endDate: startDate,
+        location: 'Jamestown, NY',
+        category,
+        tags,
+        link: getItemText(item.link ?? '') || undefined,
+      };
+    });
 }
 
-async function fetchLibraryContent(): Promise<{ events: EventItem[]; news: NewsItem[] }> {
+type LibraryContent = { events: EventItem[]; news: NewsItem[] };
+
+async function fetchLibraryContent(): Promise<LibraryContent> {
+  const cached = await getCached<LibraryContent>('library', TTL.news);
+  if (cached) return cached;
   try {
     const res = await feedFetch(proxyUrl(FEEDS.library));
-    if (!res.ok) return { events: [], news: [] };
+    if (!res.ok) throw new Error(`Library: ${res.status}`);
     const text = await res.text();
     const items = getRssItems(text);
 
@@ -1326,9 +1371,12 @@ async function fetchLibraryContent(): Promise<{ events: EventItem[]; news: NewsI
       excerpt: stripHtml(getItemText(item.description ?? '')).slice(0, 140),
     }));
 
+    await setCache('library', { events, news });
     return { events, news };
-  } catch {
-    return { events: [], news: [] };
+  } catch (e) {
+    const stale = await getStaleCached<LibraryContent>('library');
+    if (stale) return stale.data;
+    throw e;
   }
 }
 
@@ -1358,6 +1406,9 @@ async function fetchNews(): Promise<NewsItem[]> {
     feedFetch(proxyUrl(FEEDS.wnyNewsNow)),
     feedFetch(proxyUrl(FEEDS.wjtn)),
   ]);
+
+  const feedResults = [wrfaRes, cityRes, jacksonRes, wgrzSportsRes, wgrzWNYRes, wgrzSTRes, wnyNewsNowRes, wjtnRes];
+  if (!feedResults.some(r => r.status === 'fulfilled' && r.value.ok)) throw new Error('All news feeds failed');
 
   // Recurring show episodes ("Oakridge Outdoors EP 145 – August 24, 2026")
   // are usually tagged [LISTEN]/[WATCH], but that tag is sometimes missing
@@ -1558,21 +1609,177 @@ async function pushRecyclingToWidget(recycling: RecyclingData) {
   } catch {}
 }
 
+// Home's seasonal notices. Throws on failure so the loading screen and Home
+// can say "unavailable" instead of showing an empty list.
+type NoticesPayload = { notices: CityNotice[]; homeLimit: number };
+async function fetchNotices(): Promise<NoticesPayload> {
+  // On web, a ?now= in the page URL is passed through for testing date
+  // windows; the endpoint ignores it in production.
+  const nowParam = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('now')
+    : null;
+  if (!nowParam) {
+    const cached = await getCached<NoticesPayload>('notices', TTL.notices);
+    if (cached) return cached;
+  }
+  const res = await feedFetch(apiUrl(`/api/notices${nowParam ? `?now=${encodeURIComponent(nowParam)}` : ''}`));
+  if (!res.ok) throw new Error(`Notices: ${res.status}`);
+  const json = await res.json();
+  if (!Array.isArray(json.notices)) throw new Error('Notices: bad response');
+  const payload: NoticesPayload = {
+    notices: json.notices,
+    // Missing or bad limit means "show them all", as builds before it did.
+    homeLimit: Number.isInteger(json.homeLimit) && json.homeLimit > 0 ? json.homeLimit : Infinity,
+  };
+  if (!nowParam) await setCache('notices', payload);
+  return payload;
+}
+
+async function loadWeather(): Promise<WeatherData> {
+  const cached = await getCached<WeatherData>('weather', TTL.weather);
+  if (cached) return cached;
+  const data = await fetchWeather();
+  await setCache('weather', data);
+  return data;
+}
+
+function weatherSummary(w: WeatherData): string {
+  return `${String(w.temp).replace(/°$/, '')}° · ${w.condition}`;
+}
+
+function mergeAlerts(bpu: AlertsData | null, county: AlertItem[]): AlertsData {
+  const bpuItems = bpu?.activeAlerts ?? [];
+  const seen = new Set(bpuItems.map(a => a.title.toLowerCase()));
+  const activeAlerts = [...bpuItems, ...county.filter(a => !seen.has(a.title.toLowerCase()))];
+  return {
+    hasActiveAlerts: activeAlerts.length > 0,
+    activeAlerts,
+    // No BPU data at all (only the county feed answered) still counts as
+    // stale, so Home doesn't read it as "BPU has no alerts".
+    ...(bpu ? { stale: bpu.stale, staleAsOf: bpu.staleAsOf } : { stale: true, staleAsOf: null }),
+  };
+}
+
+function mergeNews(main: NewsItem[], library: NewsItem[]): NewsItem[] {
+  const seen = new Set(main.map(n => n.title.toLowerCase()));
+  return [...main, ...library.filter(n => !seen.has(n.title.toLowerCase()))];
+}
+
+type SectionResult = { patch: Partial<State>; summary?: string; stale?: boolean };
+type LoadContext = { library: Promise<LibraryContent> };
+
+function freshLibrary(): Promise<LibraryContent> {
+  const p = fetchLibraryContent();
+  p.catch(() => {}); // a section reports it; don't leave it unhandled
+  return p;
+}
+
+// Each loader resolves with its data or throws. A group with several sources
+// is done if any of them answered, and failed only if all of them did not.
+const LOADERS: Record<SectionKey, (ctx: LoadContext) => Promise<SectionResult>> = {
+  weather: async () => {
+    const weather = await loadWeather();
+    return { patch: { weather }, summary: weatherSummary(weather) };
+  },
+  alerts: async () => {
+    const [bpu, county] = await Promise.allSettled([fetchAlerts(), fetchChautauquaAlerts()]);
+    if (bpu.status === 'rejected' && county.status === 'rejected') throw new Error('Alerts unavailable');
+    const alerts = mergeAlerts(
+      bpu.status === 'fulfilled' ? bpu.value : null,
+      county.status === 'fulfilled' ? county.value : [],
+    );
+    return { patch: { alerts }, summary: 'Loaded', stale: !!alerts.stale || county.status === 'rejected' };
+  },
+  news: async ({ library }) => {
+    const [main, lib] = await Promise.allSettled([fetchNews(), library]);
+    if (main.status === 'rejected' && lib.status === 'rejected') throw new Error('News unavailable');
+    const news = mergeNews(
+      main.status === 'fulfilled' ? main.value : [],
+      lib.status === 'fulfilled' ? lib.value.news : [],
+    );
+    return { patch: { news }, summary: 'Loaded', stale: main.status === 'rejected' || lib.status === 'rejected' };
+  },
+  events: async ({ library }) => {
+    const events = mergeCurated(await fetchEvents(library));
+    return { patch: { events }, summary: 'Loaded' };
+  },
+  notices: async () => {
+    const { notices, homeLimit } = await fetchNotices();
+    return { patch: { notices, homeLimit }, summary: 'Loaded' };
+  },
+};
+
+// Persisted copies of each group, read before the network so a warm start
+// paints Home at once. Any age counts here; the loaders decide freshness.
+async function readSnapshot(): Promise<{ patch: Partial<State>; has: Record<SectionKey, boolean> }> {
+  const [weather, bpu, county, notices, news, library, events] = await Promise.all([
+    getStaleCached<WeatherData>('weather'),
+    getStaleCached<AlertsData>('alerts'),
+    getStaleCached<AlertItem[]>('countyAlerts'),
+    getStaleCached<NoticesPayload>('notices'),
+    getStaleCached<NewsItem[]>('news'),
+    getStaleCached<LibraryContent>('library'),
+    getStaleCached<EventItem[]>('events_v2'),
+  ]);
+  const patch: Partial<State> = {};
+  if (weather) patch.weather = weather.data;
+  if (bpu) patch.alerts = mergeAlerts(bpu.data, county?.data ?? []);
+  if (notices) { patch.notices = notices.data.notices; patch.homeLimit = notices.data.homeLimit ?? Infinity; }
+  if (news || library) patch.news = mergeNews(news?.data ?? [], library?.data.news ?? []);
+  if (events) patch.events = mergeCurated(events.data);
+  return {
+    patch,
+    has: {
+      weather: !!weather, alerts: !!bpu, notices: !!notices,
+      news: !!(news || library), events: !!events,
+    },
+  };
+}
+
+const SNAPSHOT_TIMEOUT_MS = 1500;
+const FOREGROUND_REFRESH_MIN_MS = 60_000;
+
 export function useCivicData(): CivicData {
   // Parking is pure date math — compute it immediately so it's never skeleton-gated
-  const [state, setState] = useState<Omit<CivicData, 'refresh'>>(() => ({
+  const [state, setState] = useState<State>(() => ({
     ...DEFAULTS,
     parking: computeParking(),
     recycling: computeRecycling(),
   }));
+  // Per-section run counter, so a slow earlier request can't overwrite a
+  // newer one (e.g. a retry that finished first).
+  const runs = useRef<Record<SectionKey, number>>({ weather: 0, alerts: 0, news: 0, events: 0, notices: 0 });
+  // Whether each section has data to keep when a refresh fails.
+  const hasData = useRef<Record<SectionKey, boolean>>({ weather: false, alerts: false, news: false, events: false, notices: false });
+  const lastLoad = useRef(0);
+
+  const runSection = useCallback(async (key: SectionKey, ctx: LoadContext) => {
+    const run = ++runs.current[key];
+    setState(prev => ({ ...prev, sections: { ...prev.sections, [key]: { ...prev.sections[key], status: 'loading' } } }));
+    try {
+      const r = await LOADERS[key](ctx);
+      if (run !== runs.current[key]) return;
+      hasData.current[key] = true;
+      setState(prev => ({
+        ...prev, ...r.patch,
+        sections: { ...prev.sections, [key]: { status: 'done', stale: r.stale, summary: r.summary } },
+      }));
+    } catch {
+      if (run !== runs.current[key]) return;
+      // Keep whatever is on screen; just mark the section.
+      setState(prev => ({
+        ...prev,
+        sections: { ...prev.sections, [key]: { status: 'failed', stale: hasData.current[key] } },
+      }));
+    }
+  }, []);
 
   const load = useCallback(async () => {
-    setState(prev => ({ ...prev, loading: true, error: null }));
+    lastLoad.current = Date.now();
 
-    const parking = computeParking();
     // Static lookup, so it also refreshes cleanly across a week boundary.
     const recycling = computeRecycling();
-    setState(prev => ({ ...prev, recycling }));
+    setState(prev => ({ ...prev, recycling, parking: computeParking() }));
     pushRecyclingToWidget(recycling);
 
     // Server additions (e.g. next year's calendar) arrive after first paint;
@@ -1584,68 +1791,73 @@ export function useCivicData(): CivicData {
       pushRecyclingToWidget(updated);
     });
 
-    const [alertsResult, eventsResult, newsResult, lotdResult, libraryResult, countyAlertsResult, dpwResult] = await Promise.allSettled([
-      fetchAlerts(),
-      fetchEvents(),
-      fetchNews(),
-      fetchLOTD(),
-      fetchLibraryContent(),
-      fetchChautauquaAlerts(),
-      fetchDpwUpdate(),
-    ]);
+    // Background extras: never gate the loading screen.
+    fetchLOTD().then(latestEpisode => setState(prev => ({ ...prev, latestEpisode })), () => {});
+    fetchDpwUpdate().then(dpw => setState(prev => ({ ...prev, dpw: dpw ?? prev.dpw })), () => {});
 
-    const bpuAlerts = alertsResult.status === 'fulfilled' ? alertsResult.value : DEFAULTS.alerts;
-    const countyAlerts = countyAlertsResult.status === 'fulfilled' ? (countyAlertsResult.value as AlertItem[]) : [];
-    const seenAlertTitles = new Set(bpuAlerts.activeAlerts.map(a => a.title.toLowerCase()));
-    const mergedAlertItems = [
-      ...bpuAlerts.activeAlerts,
-      ...countyAlerts.filter(a => !seenAlertTitles.has(a.title.toLowerCase())),
-    ];
-    const alerts: AlertsData = {
-      hasActiveAlerts: mergedAlertItems.length > 0,
-      activeAlerts: mergedAlertItems,
-    };
+    const ctx = { library: freshLibrary() };
+    await Promise.all(SECTION_KEYS.map(k => runSection(k, ctx)));
 
-    const events = mergeCurated(
-      eventsResult.status === 'fulfilled' ? eventsResult.value : []
-    );
-
-    const allNews: NewsItem[] = newsResult.status === 'fulfilled' ? newsResult.value : [];
-    const libraryNews: NewsItem[] = libraryResult.status === 'fulfilled' ? (libraryResult.value as any).news ?? [] : [];
-    const seenTitles = new Set(allNews.map((n: NewsItem) => n.title.toLowerCase()));
-    const news: NewsItem[] = [
-      ...allNews,
-      ...libraryNews.filter((n: NewsItem) => !seenTitles.has(n.title.toLowerCase())),
-    ];
-
-    const latestEpisode = lotdResult.status === 'fulfilled'
-      ? lotdResult.value
-      : null;
-
-    const dpw = dpwResult.status === 'fulfilled' ? dpwResult.value : null;
-
-    // Library, county-alerts, and DPW failures are non-critical — intentionally excluded from error banner
-    const anyFailed = [alertsResult, eventsResult, newsResult, lotdResult]
-      .some(r => r.status === 'rejected');
-
-    setState({
-      loading: false,
-      error: anyFailed ? 'Could not load live data — showing last cached info.' : null,
-      // Recompute rather than reuse the value from the top of load(): the
-      // server schedule may have arrived while the feeds were loading, and
-      // the stale copy would overwrite it.
-      recycling: computeRecycling(),
-      parking,
-      alerts,
-      events,
-      news,
-      latestEpisode,
-      dpw,
+    setState(prev => ({
+      ...prev,
       lastUpdated: new Date().toISOString(),
+      error: SECTION_KEYS.some(k => prev.sections[k].status === 'failed')
+        ? 'Could not load live data — showing last cached info.'
+        : null,
+    }));
+  }, [runSection]);
+
+  const retrySection = useCallback((key: SectionKey) => {
+    runSection(key, { library: freshLibrary() });
+  }, [runSection]);
+
+  // Snapshot first, then the network. A slow storage read falls back to a
+  // cold start rather than holding the app.
+  useEffect(() => {
+    // Counts as the latest load, so web's initial visibility "active" event
+    // doesn't start a second full load while the snapshot is being read.
+    lastLoad.current = Date.now();
+    let decided = false;
+    const timer = setTimeout(() => {
+      if (decided) return;
+      decided = true;
+      setState(prev => ({ ...prev, boot: 'cold' }));
+      load();
+    }, SNAPSHOT_TIMEOUT_MS);
+    readSnapshot().then(({ patch, has }) => {
+      if (decided) return;
+      decided = true;
+      clearTimeout(timer);
+      for (const k of SECTION_KEYS) hasData.current[k] = has[k];
+      const warm = has.weather && has.alerts && has.notices;
+      setState(prev => ({ ...prev, ...patch, boot: warm ? 'warm' : 'cold' }));
+      load();
+    }, () => {
+      if (decided) return;
+      decided = true;
+      clearTimeout(timer);
+      setState(prev => ({ ...prev, boot: 'cold' }));
+      load();
     });
-  }, []);
+    return () => clearTimeout(timer);
+  }, [load]);
 
-  useEffect(() => { load(); }, [load]);
+  // Revalidate on return to the foreground; the per-source TTLs keep this
+  // from refetching anything still fresh.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active' && Date.now() - lastLoad.current > FOREGROUND_REFRESH_MIN_MS) load();
+    });
+    return () => sub.remove();
+  }, [load]);
 
-  return { ...state, refresh: load };
+  const { sections } = state;
+  return {
+    ...state,
+    loading: (sections.news.status === 'loading' && state.news.length === 0)
+      || (sections.events.status === 'loading' && state.events.length === 0),
+    updating: SECTION_KEYS.some(k => sections[k].status === 'loading'),
+    refresh: load,
+    retrySection,
+  };
 }
