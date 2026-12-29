@@ -14,7 +14,7 @@ import { dark } from '../lib/colors';
 import { openLink } from '../lib/openLink';
 import { apiUrl } from '../lib/api';
 import { SKUNKS_SCHEDULE } from '../lib/skunksSchedule';
-import { useCivicData } from '../hooks/useCivicData';
+import { useCivic } from '../lib/CivicDataContext';
 import { EVENT_BOOST_PRICES, AD_BADGE_LABEL } from '../lib/adPricing';
 import FeedbackScreen from './feedback';
 
@@ -581,7 +581,7 @@ const adCta = StyleSheet.create({
 });
 
 export default function SportsScreen() {
-  const { news: civicNews } = useCivicData();
+  const { news: civicNews } = useCivic();
   const skunksNews = useMemo(
     () => civicNews.filter(n => /tarp skunks|jamestown tarp|pgcbl|diethrick/i.test(n.title + ' ' + (n.excerpt ?? ''))),
     [civicNews],
