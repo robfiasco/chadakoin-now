@@ -144,6 +144,10 @@ export interface SectionState {
   // Showing older data: a source failed and we kept the last good copy.
   stale?: boolean;
   summary?: string;
+  // Done from a saved copy because the live source didn't answer (City
+  // alerts when BPU is down); savedAt is when that copy was fetched.
+  saved?: boolean;
+  savedAt?: number | null;
 }
 // 'warm': weather, alerts and notices were in the persisted cache, so Home
 // can render at once and skip the loading screen.
@@ -1666,7 +1670,10 @@ function mergeNews(main: NewsItem[], library: NewsItem[]): NewsItem[] {
 }
 
 // `failed` with a patch: the section failed but there's older data to show.
-type SectionResult = { patch: Partial<State>; summary?: string; stale?: boolean; failed?: boolean };
+type SectionResult = {
+  patch: Partial<State>; summary?: string; stale?: boolean; failed?: boolean;
+  saved?: boolean; savedAt?: number | null;
+};
 // `retry`: a Retry tap, which re-runs only the request that failed.
 type LoadContext = { library: Promise<LibraryContent>; retry?: boolean };
 
@@ -1698,14 +1705,16 @@ const LOADERS: Record<SectionKey, (ctx: LoadContext) => Promise<SectionResult>> 
     if (bpu.status === 'fulfilled' && !bpu.value.stale) {
       return { patch: { alerts: mergeAlerts(bpu.value, countyItems) }, summary: 'Loaded', stale: county.status === 'rejected' };
     }
+    // BPU didn't answer. A saved copy (the proxy's, or ours) still counts
+    // as done, marked saved with its age; with no copy at all it's failed.
     let bpuData: AlertsData | null = bpu.status === 'fulfilled' ? bpu.value : null;
     if (!bpuData) {
       const cached = await getStaleCached<AlertsData>('alerts');
       if (cached) bpuData = { ...cached.data, stale: true, staleAsOf: cached.timestamp };
     }
-    // Keep showing the last known BPU alerts (with their age) plus the
-    // county's, but report the section as failed.
-    return { patch: { alerts: mergeAlerts(bpuData, countyItems) }, failed: true };
+    const alerts = mergeAlerts(bpuData, countyItems);
+    if (!bpuData) return { patch: { alerts }, failed: true };
+    return { patch: { alerts }, summary: 'Saved', stale: true, saved: true, savedAt: bpuData.staleAsOf ?? null };
   },
   news: async ({ library }) => {
     const [main, lib] = await Promise.allSettled([fetchNews(), library]);
@@ -1784,7 +1793,7 @@ export function useCivicData(): CivicData {
           ...prev.sections,
           [key]: r.failed
             ? { status: 'failed', stale: true }
-            : { status: 'done', stale: r.stale, summary: r.summary },
+            : { status: 'done', stale: r.stale, summary: r.summary, saved: r.saved, savedAt: r.savedAt },
         },
       }));
     } catch {

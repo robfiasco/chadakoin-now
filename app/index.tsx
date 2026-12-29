@@ -163,6 +163,15 @@ function getNextEventLabel(event: EventItem): string {
   return 'Coming Up';
 }
 
+// "2:15 PM" today, "Dec 28, 2:15 PM" otherwise.
+function savedTime(ts: number): string {
+  const d = new Date(ts);
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`;
+}
+
 function relativeTime(dateStr: string | number): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const hours = Math.floor(diff / (1000 * 60 * 60));
@@ -195,11 +204,11 @@ function eventCategoryColor(category: string): string {
 }
 
 // Shown wherever a section failed with nothing cached to fall back on.
-function SectionRetryRow({ label, onRetry }: { label: string; onRetry: () => void }) {
+function SectionRetryRow({ label, message, onRetry }: { label: string; message?: string; onRetry: () => void }) {
   return (
     <View style={styles.retryRow}>
       <Ionicons name="alert-circle-outline" size={16} color={WARN_COLOR} />
-      <Text style={styles.retryText}>{label} unavailable</Text>
+      <Text style={styles.retryText}>{message ?? `${label} unavailable`}</Text>
       <TouchableOpacity onPress={onRetry} activeOpacity={0.7} style={styles.retryPill} accessibilityRole="button" accessibilityLabel={`Retry ${label.toLowerCase()}`} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
         <Text style={styles.retryPillText}>Retry</Text>
       </TouchableOpacity>
@@ -448,7 +457,7 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
         </View>
       </SafeAreaView>
 
-      {/* Same rule as the loading screen's alerts row: BPU didn't answer. */}
+      {/* A true failure: BPU didn't answer and there's no saved copy. */}
       {sections.alerts.status === 'failed' ? (
         <View style={styles.retryBand}>
           <SectionRetryRow label="City alerts" onRetry={() => retrySection('alerts')} />
@@ -461,9 +470,6 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.snowBannerTitle}>Snow Emergency Active</Text>
             <Text style={styles.snowBannerBody} numberOfLines={2}>{snowEmergency.title}</Text>
-            {alerts.stale && alerts.staleAsOf ? (
-              <Text style={styles.snowBannerBody}>Last confirmed {relativeTime(alerts.staleAsOf)} — BPU feed unreachable</Text>
-            ) : null}
           </View>
           {snowEmergency.link ? (
             <TouchableOpacity onPress={() => openLink(snowEmergency.link)} activeOpacity={0.7}>
@@ -472,6 +478,19 @@ export default function HomeScreen({ onNavigateToTab, isActive = true }: { onNav
           ) : null}
         </View>
       )}
+
+      {/* BPU didn't answer but a saved copy did: keep those alerts, say how old. */}
+      {sections.alerts.status === 'done' && sections.alerts.saved ? (
+        <View style={styles.retryBand}>
+          <SectionRetryRow
+            label="City alerts"
+            message={sections.alerts.savedAt
+              ? `BPU didn’t respond. Showing alerts from ${savedTime(sections.alerts.savedAt)}.`
+              : 'BPU didn’t respond. Showing saved alerts.'}
+            onRetry={() => retrySection('alerts')}
+          />
+        </View>
+      ) : null}
 
       {schoolAlert && (
         <TouchableOpacity
