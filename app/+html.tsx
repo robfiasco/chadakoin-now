@@ -1,5 +1,6 @@
 import { ScrollViewStyleReset } from 'expo-router/html';
 import { THEMES, DEFAULT_THEME_ID } from '../lib/themes';
+import { SPLASH_WORDMARK } from '../lib/splashLayout';
 
 // Pre-JS splash: the saved theme's photo and wordmark, painted before the
 // bundle loads so there's no blank screen. It sits over #root (matched to
@@ -8,20 +9,26 @@ import { THEMES, DEFAULT_THEME_ID } from '../lib/themes';
 // production build (vercel.json).
 const BOOT_THEMES = Object.fromEntries(THEMES.map(t => [t.id, { bg: t.bg, acc: t.acc }]));
 const BOOT_SCRIPT = `(function(){
-  var T=${JSON.stringify(BOOT_THEMES)}, id='${DEFAULT_THEME_ID}';
+  var T=${JSON.stringify(BOOT_THEMES)}, W=${JSON.stringify(SPLASH_WORDMARK)}, id='${DEFAULT_THEME_ID}';
   try { var v=localStorage.getItem('selectedThemeId'); if (v && T[v]) id=v; } catch(e) {}
   var el=document.getElementById('boot-splash'); if(!el) return;
-  var img=document.getElementById('boot-splash-photo'), now=document.getElementById('boot-splash-now');
-  el.style.background=T[id].bg; now.style.color=T[id].acc; now.style.textShadow='0 0 10px '+T[id].acc;
+  var img=document.getElementById('boot-splash-photo'), badge=document.getElementById('boot-splash-badge');
+  el.style.background=T[id].bg; badge.style.background=T[id].acc; badge.style.color=T[id].bg;
   img.src='/splash/splash-west-third-'+id+'.jpg';
+  // Same math as lib/splashLayout.ts wordmarkMetrics().
   function fit(){
-    var r=document.getElementById('root').getBoundingClientRect(); if(!r.width) return;
-    var cs=getComputedStyle(document.getElementById('root'));
+    var root=document.getElementById('root'), r=root.getBoundingClientRect(); if(!r.width) return;
     el.style.left=r.left+'px'; el.style.top=r.top+'px'; el.style.width=r.width+'px'; el.style.height=r.height+'px';
-    el.style.borderRadius=cs.borderRadius;
-    var s=Math.min(r.width/390,1.2);
+    el.style.borderRadius=getComputedStyle(root).borderRadius;
+    var s=Math.min(r.width/390,1.2), cw=r.width-2*W.margin*s, ts=cw/W.titleEmWidth, tl=ts*W.titleLineHeight;
     img.style.height=(r.width*1500/1170)+'px';
-    el.style.setProperty('--s', s);
+    var p=function(k,v){ el.style.setProperty(k, v+'px'); };
+    p('--left', W.margin*s); p('--cw', cw); p('--top', W.top*s);
+    p('--ts', ts); p('--tl', tl); p('--tt', W.titleTracking*ts);
+    p('--gap', W.rowGap*s); p('--rh', W.rowHeight*s);
+    p('--cf', W.cityFont*s); p('--ct', W.cityTracking*s); p('--rg', W.ruleGap*s);
+    p('--bw', W.badgeWidth*s); p('--bf', W.badgeFont*s); p('--bt', W.badgeTracking*s);
+    p('--wash', W.top*s + tl + W.rowGap*s + W.rowHeight*s + W.washExtra*s);
   }
   fit(); addEventListener('resize', fit);
 })();`;
@@ -112,16 +119,38 @@ export default function Root({ children }: { children: React.ReactNode }) {
             src: url('/splash/SpaceGrotesk_700Bold.ttf') format('truetype');
             font-weight: 700; font-display: block;
           }
-          #boot-splash { position: fixed; inset: 0; z-index: 10000; overflow: hidden; background: #020c14; --s: 1; }
-          #boot-splash-photo { position: absolute; top: 0; left: 0; width: 100%; object-fit: cover; }
-          #boot-splash-word {
-            position: absolute; left: 0; right: 0; text-align: center;
-            top: max(calc(env(safe-area-inset-top) + 8px), calc(50px * var(--s)));
-            font-family: 'BootSpaceGrotesk', 'SpaceGrotesk_700Bold', system-ui, sans-serif; font-weight: 700;
-            font-size: calc(37px * var(--s)); line-height: calc(46px * var(--s)); letter-spacing: calc(4.5px * var(--s));
-            color: #fff;
+          @font-face {
+            font-family: 'BootDMSans';
+            src: url('/splash/DMSans_500Medium.ttf') format('truetype');
+            font-weight: 500; font-display: block;
           }
-          #boot-splash-word span { display: block; }
+          #boot-splash { position: fixed; inset: 0; z-index: 10000; overflow: hidden; background: #020c14; }
+          #boot-splash-photo { position: absolute; top: 0; left: 0; width: 100%; object-fit: cover; }
+          #boot-splash-wash {
+            position: absolute; top: 0; left: 0; right: 0; height: var(--wash);
+            background: linear-gradient(to bottom, rgba(0,0,0,${SPLASH_WORDMARK.washOpacity}), rgba(0,0,0,0));
+          }
+          #boot-splash-word {
+            position: absolute; left: var(--left); width: var(--cw);
+            top: max(calc(env(safe-area-inset-top) + 8px), var(--top));
+          }
+          #boot-splash-title {
+            font-family: 'BootSpaceGrotesk', system-ui, sans-serif; font-weight: 700; color: #fff;
+            font-size: var(--ts); line-height: var(--tl); letter-spacing: var(--tt); white-space: nowrap;
+          }
+          #boot-splash-row { display: flex; align-items: center; margin-top: var(--gap); height: var(--rh); }
+          #boot-splash-city {
+            font-family: 'BootDMSans', system-ui, sans-serif; font-weight: 500; white-space: nowrap;
+            font-size: var(--cf); letter-spacing: var(--ct); color: rgba(255,255,255,0.75);
+          }
+          #boot-splash-rule { flex: 1; height: 1px; margin: 0 var(--rg); background: rgba(255,255,255,0.35); }
+          #boot-splash-badge {
+            width: var(--bw); height: var(--rh); border-radius: ${SPLASH_WORDMARK.badgeRadius}px;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'BootSpaceGrotesk', system-ui, sans-serif; font-weight: 700;
+            font-size: var(--bf); letter-spacing: var(--bt);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+          }
 
           /* On real mobile — fill edge to edge, no chrome */
           @media (max-width: 480px) {
@@ -147,7 +176,15 @@ export default function Root({ children }: { children: React.ReactNode }) {
         {children}
         <div id="boot-splash" aria-hidden="true">
           <img id="boot-splash-photo" alt="" />
-          <div id="boot-splash-word"><span>CHADAKOIN</span><span id="boot-splash-now">NOW</span></div>
+          <div id="boot-splash-wash" />
+          <div id="boot-splash-word">
+            <div id="boot-splash-title">CHADAKOIN</div>
+            <div id="boot-splash-row">
+              <span id="boot-splash-city">JAMESTOWN, NY</span>
+              <span id="boot-splash-rule" />
+              <span id="boot-splash-badge">NOW</span>
+            </div>
+          </div>
         </div>
         <script dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />
       </body>

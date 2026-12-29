@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  View, Text, Image, Animated, Easing, StyleSheet, Platform, TouchableOpacity,
+  View, Text, Animated, Easing, StyleSheet, Platform, TouchableOpacity,
   ImageSourcePropType, LayoutChangeEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,8 @@ import { useTheme } from '../lib/ThemeContext';
 import { ThemeId } from '../lib/themes';
 import { WARN_COLOR } from '../lib/colors';
 import { useReducedMotion } from '../lib/useReducedMotion';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SPLASH_WORDMARK as WM, wordmarkMetrics } from '../lib/splashLayout';
 import { SECTION_KEYS, SectionKey, SectionState } from '../hooks/useCivicData';
 
 // Pre-rendered per theme (grayscale West Third Street, shadows blended into
@@ -92,7 +94,8 @@ export function AppLoadingScreen({
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   const [elapsed, setElapsed] = useState<'early' | 'offer' | 'auto'>('early');
   const finished = useRef(false);
-  const glow = useRef(new Animated.Value(0)).current;
+  // 0 → 1 as "Continue to Home" makes room (eases instead of jumping).
+  const continueShift = useRef(new Animated.Value(0)).current;
 
   const doneCount = SECTION_KEYS.filter(k => sections[k].status === 'done').length;
   const allDone = doneCount === SECTION_KEYS.length;
@@ -116,17 +119,15 @@ export function AppLoadingScreen({
     if (allDone || (elapsed === 'auto' && essentialsDone)) finish();
   }, [allDone, essentialsDone, elapsed]);
 
-  // "NOW" breathes like the old splash's neon (JS thread: textShadowRadius
-  // isn't native-driver animatable).
+  const showContinue = elapsed !== 'early' && !allDone;
   useEffect(() => {
-    if (reduceMotion) { glow.setValue(0.5); return; }
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(glow, { toValue: 1, duration: 1400, useNativeDriver: false }),
-      Animated.timing(glow, { toValue: 0, duration: 1400, useNativeDriver: false }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [reduceMotion]);
+    Animated.timing(continueShift, {
+      toValue: showContinue ? 1 : 0,
+      duration: reduceMotion ? 0 : 250,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== 'web',
+    }).start();
+  }, [showContinue]);
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -137,47 +138,70 @@ export function AppLoadingScreen({
   if (!box) return <View style={container} onLayout={onLayout} />;
 
   // Laid out on a 390×844 reference and scaled with the width.
-  const s = Math.min(box.w / 390, 1.2);
-  const showContinue = elapsed !== 'early' && !allDone;
+  const wm = wordmarkMetrics(box.w);
+  const { s } = wm;
   const photoH = box.w * PHOTO_ASPECT;
   const rowH = Math.max(46, 51 * s);
   const cardH = ROWS.length * rowH + 2;
   const contentH = 22 * s + 14 * s + 3 + 15 * s + cardH;
-  const bottomH = insets.bottom + 18 + 14 * s + (showContinue ? 48 : 0);
+  const bottomH = insets.bottom + 18 + 14 * s;
+  const CONTINUE_H = 48;
   // The block starts just inside the photo's baked-in bottom fade. On short
   // screens it moves up and the photo moves with it, so the fade still
   // meets the block instead of ending in a hard edge.
   const idealTop = photoH - 26 * s;
   const contentTop = Math.min(idealTop, box.h - bottomH - contentH - 12);
   const photoTop = Math.min(0, contentTop - idealTop);
-  const wordmarkTop = Math.max(insets.top + 8, 50 * s);
-  const titleSize = 37 * s;
+  // Extra lift once "Continue to Home" needs its row (0 on tall screens).
+  const continueLift = contentTop - Math.min(idealTop, box.h - bottomH - CONTINUE_H - contentH - 12);
+  const lift = { transform: [{ translateY: continueShift.interpolate({ inputRange: [0, 1], outputRange: [0, -continueLift] }) }] };
+  const wordmarkTop = Math.max(insets.top + 8, WM.top * s);
 
   return (
     <View style={container} onLayout={onLayout} accessibilityViewIsModal>
-      <Image
+      <Animated.Image
         source={photoFor(theme.id)}
-        style={{ position: 'absolute', top: photoTop, left: 0, width: box.w, height: photoH }}
+        style={[{ position: 'absolute', top: photoTop, left: 0, width: box.w, height: photoH }, lift]}
         resizeMode="cover"
         accessible={false}
         onLoad={onPhotoReady}
         onError={onPhotoReady}
       />
 
-      <View style={[styles.wordmark, { top: wordmarkTop }]} accessibilityRole="header" accessibilityLabel="Chadakoin Now">
-        <Text style={[styles.title, { fontSize: titleSize, lineHeight: 46 * s, letterSpacing: 4.5 * s }]}>CHADAKOIN</Text>
-        <Animated.Text
-          style={[styles.title, {
-            fontSize: titleSize, lineHeight: 46 * s, letterSpacing: 4.5 * s,
-            color: theme.acc, textShadowColor: theme.acc, textShadowOffset: { width: 0, height: 0 },
-            textShadowRadius: glow.interpolate({ inputRange: [0, 1], outputRange: [4, 18] }),
-          }]}
+      {/* Soft dark wash behind the wordmark, for separation from the sky. */}
+      <LinearGradient
+        colors={[`rgba(0,0,0,${WM.washOpacity})`, 'rgba(0,0,0,0)']}
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, height: wordmarkTop + wm.blockHeight + WM.washExtra * s }}
+        pointerEvents="none"
+      />
+
+      <View
+        style={{ position: 'absolute', top: wordmarkTop, left: wm.left, width: wm.contentWidth }}
+        accessibilityRole="header"
+        accessibilityLabel="Chadakoin Now, Jamestown, NY"
+      >
+        <Text
+          style={[styles.title, { fontSize: wm.titleSize, lineHeight: wm.titleLine, letterSpacing: wm.titleTracking }]}
+          numberOfLines={1}
+          // Sized to span the width exactly; if iOS measures it a hair
+          // wider, shrink slightly rather than truncate with "…".
+          adjustsFontSizeToFit
+          minimumFontScale={0.92}
         >
-          NOW
-        </Animated.Text>
+          CHADAKOIN
+        </Text>
+        <View style={[styles.badgeRow, { marginTop: wm.rowGap, height: wm.rowHeight }]}>
+          <Text style={[styles.city, { fontSize: WM.cityFont * s, letterSpacing: WM.cityTracking * s }]} numberOfLines={1}>
+            JAMESTOWN, NY
+          </Text>
+          <View style={[styles.rule, { marginHorizontal: WM.ruleGap * s }]} />
+          <View style={[styles.badge, { width: WM.badgeWidth * s, height: wm.rowHeight, borderRadius: WM.badgeRadius, backgroundColor: theme.acc }]}>
+            <Text style={[styles.badgeText, { fontSize: WM.badgeFont * s, letterSpacing: WM.badgeTracking * s, color: theme.bg }]}>NOW</Text>
+          </View>
+        </View>
       </View>
 
-      <View style={{ position: 'absolute', top: contentTop, left: 28 * s, right: 28 * s }}>
+      <Animated.View style={[{ position: 'absolute', top: contentTop, left: 28 * s, right: 28 * s }, lift]}>
         <View style={[styles.headRow, { height: 22 * s }]}>
           <Text style={[styles.headText, { fontSize: 15 * s }]}>Loading today’s Jamestown</Text>
           <Text style={[styles.headCount, { fontSize: 15 * s }]}>{doneCount} of {SECTION_KEYS.length}</Text>
@@ -242,11 +266,13 @@ export function AppLoadingScreen({
         </View>
 
         {showContinue && (
-          <TouchableOpacity onPress={finish} activeOpacity={0.7} style={styles.continue} accessibilityRole="button">
-            <Text style={[styles.continueText, { color: theme.acc, fontSize: 15 * s }]}>Continue to Home</Text>
-          </TouchableOpacity>
+          <Animated.View style={{ opacity: continueShift }}>
+            <TouchableOpacity onPress={finish} activeOpacity={0.7} style={styles.continue} accessibilityRole="button">
+              <Text style={[styles.continueText, { color: theme.acc, fontSize: 15 * s }]}>Continue to Home</Text>
+            </TouchableOpacity>
+          </Animated.View>
         )}
-      </View>
+      </Animated.View>
 
       <Text
         style={[styles.credit, { bottom: insets.bottom + 18, fontSize: 10.5 * s }]}
@@ -262,8 +288,15 @@ export function AppLoadingScreen({
 
 const styles = StyleSheet.create({
   container: { ...StyleSheet.absoluteFillObject, zIndex: 999, overflow: 'hidden' },
-  wordmark: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  title: { fontFamily: 'SpaceGrotesk_700Bold', color: '#fff', textAlign: 'center' },
+  title: { fontFamily: 'SpaceGrotesk_700Bold', color: '#fff' },
+  badgeRow: { flexDirection: 'row', alignItems: 'center' },
+  city: { fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.75)' },
+  rule: { flex: 1, height: 1, backgroundColor: 'rgba(255,255,255,0.35)' },
+  badge: {
+    alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+  },
+  badgeText: { fontFamily: 'SpaceGrotesk_700Bold' },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headText: { fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.95)' },
   headCount: { fontFamily: 'DMSans_500Medium', color: 'rgba(255,255,255,0.75)' },
