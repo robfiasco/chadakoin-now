@@ -32,8 +32,35 @@ function foldVenue(venues) {
   return { ...local[0], venue: local.map(v => v.venue).filter(Boolean).join(' & ') };
 }
 
-// Returns the body with multi-venue events folded; anything that isn't the
-// expected JSON comes back unchanged.
+// Some events are posted against a "Multiple Venues (See Event
+// Description)" placeholder, or no venue at all, with no city, so the app
+// drops them (Doors Open Jamestown 2027). When the TITLE says Jamestown we
+// can place it there. Only the title counts: descriptions mention
+// Jamestown in passing all the time. Online events (venue "Online Event")
+// also have no city and must stay out, as must JCC, whose name says
+// Jamestown but has campuses in Olean and Dunkirk too.
+const JAMESTOWN_TITLE = /\bjamestown\b/i;
+const NOT_A_PLACE_TITLE = /jamestown community college/i;
+const ONLINE = /\b(online|virtual|zoom|livestream)\b/i;
+const MULTI_VENUE = /^multiple venues\b/i;
+
+function placeInJamestown(e) {
+  const v = e?.venue;
+  if (Array.isArray(v) && v.length) return false; // foldVenue's job
+  const venue = v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  if (String(venue?.city ?? '').trim()) return false;
+  const title = String(e?.title ?? '');
+  if (!JAMESTOWN_TITLE.test(title) || NOT_A_PLACE_TITLE.test(title)) return false;
+  const name = String(venue?.venue ?? '');
+  if (ONLINE.test(name) || ONLINE.test(title)) return false;
+  // No venue at all: leave the name blank so the app shows just "Jamestown".
+  const readable = MULTI_VENUE.test(name) ? 'Multiple venues' : name;
+  e.venue = { ...(venue ?? {}), venue: readable, city: 'Jamestown' };
+  return true;
+}
+
+// Returns the body with multi-venue events folded and city-less Jamestown
+// events placed; anything that isn't the expected JSON comes back unchanged.
 export function normalizeMychqVenues(body) {
   if (typeof body !== 'string') return body;
   let json;
@@ -45,6 +72,7 @@ export function normalizeMychqVenues(body) {
       const folded = foldVenue(e.venue);
       if (folded !== e.venue) { e.venue = folded; changed = true; }
     }
+    if (placeInJamestown(e)) changed = true;
   }
   return changed ? JSON.stringify(json) : body;
 }
