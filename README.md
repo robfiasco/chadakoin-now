@@ -44,12 +44,13 @@ tools/        BPU feed relay that runs on chadakoindigital.com
 | Home notices | `api/_notices.js` | `/api/notices` |
 | Recycling weeks, holidays (e.g. next year) | `content/recycling.js` | `/api/recycling` |
 | City events missing from the city calendar | `api/_cityExtras.js` | `/api/proxy` |
+| Visit Local Spotlight and Featured listings ([how-to](docs/runbooks/visit-placements.md)) | `content/placements.js` + image in `public/visit/` | `/api/placements` |
 
 Release dates are Eastern calendar dates, checked on the server.
 
 ## Server endpoints
 
-`proxy` (allowlisted feed proxy with last-good cache), `weather` (Apple WeatherKit), `mlb`, `nfl`, `sabres`, `gas`, `dpw` (DPW construction scraper), `cdir` (radio now-playing), `archives`, `feedback` (email via Resend), `source-health`, `app-config` (minimum version, plus notices, facts and recycling).
+`proxy` (allowlisted feed proxy with last-good cache), `weather` (Apple WeatherKit), `mlb`, `nfl`, `sabres`, `gas`, `dpw` (DPW construction scraper), `cdir` (radio now-playing), `archives`, `feedback` (email via Resend), `source-health`, `app-config` (minimum version, plus notices, facts, recycling, partners and placements).
 
 ## Environment variables (Vercel)
 

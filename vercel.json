@@ -39,6 +39,7 @@
     { "source": "/api/facts",         "destination": "/api/app-config?view=facts" },
     { "source": "/api/recycling",     "destination": "/api/app-config?view=recycling" },
     { "source": "/api/partners",      "destination": "/api/app-config?view=partners" },
+    { "source": "/api/placements",    "destination": "/api/app-config?view=placements" },
     { "source": "/api/bpu-alerts",    "destination": "/api/bpu?feed=alerts" },
     { "source": "/api/bpu-meetings",  "destination": "/api/bpu?feed=meetings" }
   ],

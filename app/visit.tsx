@@ -1,26 +1,31 @@
 import React, { useState, useMemo } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  TextInput,
+  TextInput, Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemedBackground } from '../components/ThemedBackground';
 import { useTheme } from '../lib/ThemeContext';
 import { PLACES, CANNABIS_RULES, Place } from '../data/places';
-import { FEATURED_PARTNERS } from '../data/featuredPartners';
 import { dark } from '../lib/colors';
 import { openLink } from '../lib/openLink';
-import { FEATURED_SLOTS, FEATURED_FLAT_MONTHLY, FEATURED_ANNUAL_PRICE, FEATURED_SCARCITY_NOTE, AD_BADGE_LABEL } from '../lib/adPricing';
-import { heroIndex } from '../lib/featuredRotation';
+import { FEATURED_SLOTS } from '../lib/adPricing';
+import {
+  CAT_COLOR, FilterCat, HOTEL_ICON, IconName, PARK_ICON,
+  mapCategory, placeIcon, shortAddress,
+} from '../lib/placeStyle';
+import { Placement, visiblePlacements } from '../lib/placementRules';
+import { usePlacements } from '../lib/usePlacements';
+import { BusinessEvent, trackBusinessEvent } from '../lib/analytics';
+import { DEV_VISIT, cycleDevVisitPreview, devPreviewPlaces, useDevVisitPreview } from '../lib/devVisitPreview';
+import { EnhancedCard, ListingGroup, ListingRow } from '../components/visit/Listings';
 import FeedbackScreen from './feedback';
 import RateCardScreen from './rate-card';
 
 function openMaps(query: string) {
   openLink(`https://maps.google.com/?q=${encodeURIComponent(query)}`);
 }
-
-type FilterCat = 'all' | 'eat' | 'drink' | 'stay' | 'explore' | 'cannabis';
 
 const FILTERS: { key: FilterCat; label: string }[] = [
   { key: 'all',      label: 'All'      },
@@ -30,15 +35,6 @@ const FILTERS: { key: FilterCat; label: string }[] = [
   { key: 'explore',  label: 'Explore'  },
   { key: 'cannabis', label: '🌿 21+'   },
 ];
-
-// Per-category accent colors — consistent across all themes
-const CAT_COLOR: Record<string, string> = {
-  eat:      '#fbbf24',  // amber
-  drink:    '#f97316',  // orange
-  stay:     '#60a5fa',  // blue
-  explore:  '#a78bfa',  // purple
-  cannabis: '#34d399',  // green
-};
 
 // ─── Open Now logic ───────────────────────────────────────────────
 const DAY_MAP: Record<string, number> = {
@@ -108,15 +104,6 @@ function isOpenNow(hours?: string): boolean | null {
   }
 
   return todayCovered ? false : null;
-}
-
-function mapCategory(place: Place): FilterCat {
-  const cats = place.categories;
-  if (cats.includes('stay'))                          return 'stay';
-  if (cats.includes('cannabis'))                      return 'cannabis';
-  if (cats.includes('arts') || cats.includes('activity')) return 'explore';
-  if (cats.includes('drinks')) return 'drink';
-  return 'eat'; // food, coffee, mixed eat+drink
 }
 
 // ─── Also in Jamestown (hotels / lodging) ────────────────────────
@@ -246,16 +233,6 @@ const PARKS: ParkEntry[] = [
   },
 ];
 
-// ─── "Open" badge (rendered when isOpenNow returns true) ──────────
-function OpenBadge() {
-  return (
-    <View style={list.badge}>
-      <View style={[list.badgeDot, { backgroundColor: '#34d399' }]} />
-      <Text style={[list.badgeText, { color: '#34d399' }]}>OPEN</Text>
-    </View>
-  );
-}
-
 // Unsold Featured slot — a single quiet line, not the half-screen pitch
 // card this used to be. On Visit this is the whole section when no partner
 // is booked (which is the case today), so a full-size sell card meant the
@@ -273,113 +250,6 @@ function VisitAdSellCard({ onViewRateCard }: { onViewRateCard: () => void }) {
       <Text style={[adCta.slimText, { color: theme.acc }]}>Feature your local business here</Text>
       <Ionicons name="arrow-forward" size={12} color={theme.acc} />
     </TouchableOpacity>
-  );
-}
-
-// ─── Featured partner card — used for both the rotating hero and the
-// rest of the block. Paid placement, always clearly badged. ──────────
-function FeaturedPartnerCard({ place, hero, tagline }: { place: Place; hero: boolean; tagline?: string }) {
-  const { theme } = useTheme();
-  const cat = mapCategory(place);
-  const color = CAT_COLOR[cat] ?? theme.acc;
-  const open = isOpenNow(place.hours) === true;
-  const blurb = tagline ?? place.description;
-
-  const badges = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-      <View style={[featured.badge, { backgroundColor: `${color}18`, borderColor: `${color}40` }]}>
-        <Ionicons name="star" size={8} color={color} />
-        <Text style={[featured.badgeText, { color }]}>FEATURED</Text>
-      </View>
-      {open ? <OpenBadge /> : null}
-    </View>
-  );
-
-  const links = (
-    <View style={lc.links}>
-      {place.website ? (
-        <TouchableOpacity onPress={() => openLink(place.website!)} activeOpacity={0.7}>
-          <Text style={[lc.link, { color: theme.acc }]}>Website →</Text>
-        </TouchableOpacity>
-      ) : null}
-      {place.lat ? (
-        <TouchableOpacity onPress={() => openMaps(`${place.name}, ${place.address}`)} activeOpacity={0.7} style={lc.mapBtn}>
-          <Ionicons name="navigate-outline" size={11} color="rgba(255,255,255,0.4)" />
-          <Text style={lc.mapText}>Map it</Text>
-        </TouchableOpacity>
-      ) : null}
-    </View>
-  );
-
-  if (!hero) {
-    return (
-      <ListCard name={place.name} address={place.address} color={color} badge={badges}>
-        {blurb ? <Text style={[lc.desc, { color: `${color}99` }]}>{blurb}</Text> : null}
-        {place.hours ? <Text style={lc.hours}>{place.hours}</Text> : null}
-        {links}
-      </ListCard>
-    );
-  }
-
-  return (
-    <View style={[featured.heroCard, { borderColor: `${color}55`, backgroundColor: `${color}0d` }]}>
-      {badges}
-      <Text style={featured.heroName}>{place.name}</Text>
-      {place.address ? <Text style={featured.heroAddress}>{place.address}</Text> : null}
-      {blurb ? <Text style={[featured.heroDesc, { color: `${color}cc` }]}>{blurb}</Text> : null}
-      <View style={{ marginTop: 8 }}>{links}</View>
-    </View>
-  );
-}
-
-// ─── Featured block — every active partner, every Visit open ────────
-function VisitFeaturedBlock({ onAdvertise, onViewRateCard }: { onAdvertise: () => void; onViewRateCard: () => void }) {
-  const { theme } = useTheme();
-
-  const partners = useMemo(() => {
-    return FEATURED_PARTNERS
-      .map(fp => ({ ...fp, place: PLACES.find(p => p.id === fp.placeId) }))
-      .filter((fp): fp is (typeof fp & { place: Place }) => !!fp.place)
-      .slice(0, FEATURED_SLOTS);
-  }, []);
-
-  if (partners.length === 0) {
-    return <VisitAdSellCard onViewRateCard={onViewRateCard} />;
-  }
-
-  const hIdx = heroIndex(partners.length);
-  const hero = partners[hIdx];
-  const rest = partners.filter((_, i) => i !== hIdx);
-  const slotsLeft = FEATURED_SLOTS - partners.length;
-
-  return (
-    <View style={{ marginBottom: 12 }}>
-      <View style={featured.headerRow}>
-        <Text style={[styles.sectionLabel, { color: `rgba(${theme.accRGB},0.45)`, marginBottom: 0, marginTop: 0 }]}>Featured</Text>
-        <View style={[featured.miniBadge, { borderColor: `rgba(${theme.accRGB},0.3)` }]}>
-          <Ionicons name="megaphone-outline" size={9} color={`rgba(${theme.accRGB},0.6)`} />
-          <Text style={[featured.miniBadgeText, { color: `rgba(${theme.accRGB},0.6)` }]}>PAID PLACEMENT</Text>
-        </View>
-      </View>
-
-      <FeaturedPartnerCard place={hero.place} hero tagline={hero.tagline} />
-      {rest.map(r => (
-        <FeaturedPartnerCard key={r.placeId} place={r.place} hero={false} tagline={r.tagline} />
-      ))}
-
-      {slotsLeft > 0 && (
-        <TouchableOpacity
-          onPress={onAdvertise}
-          activeOpacity={0.8}
-          style={[featured.slotTile, { borderColor: `rgba(${theme.accRGB},0.25)` }]}
-        >
-          <Ionicons name="add-circle-outline" size={16} color={theme.acc} />
-          <Text style={[featured.slotTileText, { color: theme.acc }]}>
-            {slotsLeft} Featured {slotsLeft === 1 ? 'spot' : 'spots'} open — Feature your business
-          </Text>
-        </TouchableOpacity>
-      )}
-    </View>
   );
 }
 
@@ -408,134 +278,134 @@ const curationFooter = StyleSheet.create({
 const adCta = StyleSheet.create({
   slimRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, marginBottom: 12 },
   slimText:  { flex: 1, fontFamily: 'Outfit', fontSize: 12, fontWeight: '600' },
-  card:      { borderWidth: 1, borderRadius: 18, padding: 20, marginBottom: 12, gap: 14 },
-  cardTouchable: { gap: 14 },
-  badge:     { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderRadius: 20 },
-  badgeText: { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 1.2 },
-  title:     { fontFamily: 'Syne', fontSize: 19, fontWeight: '700', color: '#fff', letterSpacing: -0.3, lineHeight: 25 },
-  body:      { fontFamily: 'Outfit', fontSize: 13, color: 'rgba(255,255,255,0.5)', lineHeight: 19 },
-  pricingRow:{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  pricePill: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  priceText: { fontFamily: 'Syne', fontSize: 13, fontWeight: '700' },
-  finePrint: { fontFamily: 'Outfit', fontSize: 11, lineHeight: 16 },
-  ctaBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, height: 44, borderRadius: 12 },
-  ctaBtnText:{ fontFamily: 'Syne', fontSize: 13, fontWeight: '700', color: '#000' },
 });
 
-const featured = StyleSheet.create({
-  headerRow:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  miniBadge:     { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 20, paddingHorizontal: 8, paddingVertical: 3 },
-  miniBadgeText: { fontFamily: 'Outfit', fontSize: 8, fontWeight: '700', letterSpacing: 0.8 },
-  badge:         { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
-  badgeText:     { fontFamily: 'Outfit', fontSize: 8, fontWeight: '700', letterSpacing: 0.6 },
+// ─── Expanded details ──────────────────────────────────────────────
+// Shared by standard rows and enhanced cards: a free listing keeps its
+// description, hours, website, ordering and map links.
 
-  heroCard:    { borderWidth: 1, borderRadius: 14, padding: 16, marginBottom: 8 },
-  heroName:    { fontFamily: 'Syne', fontSize: 17, fontWeight: '700', color: '#fff', marginTop: 10 },
-  heroAddress: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
-  heroDesc:    { fontFamily: 'Outfit', fontSize: 12.5, lineHeight: 18, marginTop: 8 },
-
-  slotTile: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    borderWidth: 1, borderStyle: 'dashed', borderRadius: 12,
-    paddingVertical: 12, marginTop: 2,
-  },
-  slotTileText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '700' },
-});
-
-// ─── Compact list card (Places + Also + Parks) ────────────────────
-function ListCard({
-  name, address, color, badge, children,
-}: {
-  name: string;
-  address?: string;
-  color: string;
-  badge?: React.ReactNode;
-  children?: React.ReactNode;
+function ActionButton({ icon, label, onPress, primary, color }: {
+  icon: IconName; label: string; onPress: () => void; primary?: boolean; color: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
-
   return (
-    <View style={list.card}>
-      <View style={[list.stripe, { backgroundColor: color }]} />
-      <TouchableOpacity activeOpacity={0.85} onPress={() => setExpanded(e => !e)} style={list.row}>
-        <View style={{ flex: 1 }}>
-          <View style={list.nameRow}>
-            <Text style={list.name}>{name}</Text>
-            {badge}
-          </View>
-          {address ? <Text style={list.address}>{address}</Text> : null}
-        </View>
-        <Ionicons
-          name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={13} color="rgba(255,255,255,0.25)"
-          style={{ marginLeft: 8 }}
-        />
-      </TouchableOpacity>
-      {expanded && children ? (
-        <View style={[list.body, { borderTopColor: `${color}1a` }]}>
-          {children}
-        </View>
-      ) : null}
-    </View>
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        lc.action,
+        primary ? { backgroundColor: `${color}22`, borderColor: `${color}55` } : null,
+        pressed && { opacity: 0.7 },
+      ]}
+    >
+      <Ionicons name={icon} size={13} color={primary ? color : 'rgba(255,255,255,0.7)'} />
+      <Text style={[lc.actionText, { color: primary ? color : 'rgba(255,255,255,0.85)' }]}>{label}</Text>
+    </Pressable>
   );
 }
 
-const list = StyleSheet.create({
-  card:    { backgroundColor: dark.surface, borderWidth: 1, borderColor: dark.border, borderRadius: 12, overflow: 'hidden', marginBottom: 6, paddingLeft: 3 },
-  stripe:  { position: 'absolute', left: 0, top: 0, bottom: 0, width: 3 },
-  row:     { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  name:    { fontFamily: 'Syne', fontSize: 14, fontWeight: '700', color: '#fff' },
-  address: { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
-  badge:   { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(52,211,153,0.08)', borderWidth: 1, borderColor: 'rgba(52,211,153,0.2)', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
-  badgeDot:{ width: 4, height: 4, borderRadius: 2 },
-  badgeText: { fontFamily: 'Outfit', fontSize: 8, fontWeight: '700', letterSpacing: 0.6 },
-  body:    { borderTopWidth: 1, paddingHorizontal: 14, paddingVertical: 10, gap: 8 },
-});
+const CTA_EVENT: Record<string, BusinessEvent> = { 'View Menu': 'business_menu_click', 'View Offer': 'business_offer_click' };
+const CTA_ICON: Record<string, IconName> = {
+  'View Menu': 'restaurant-outline', 'Visit Website': 'globe-outline', 'Book Now': 'calendar-outline',
+  'Order Online': 'bag-handle-outline', 'View Offer': 'pricetag-outline',
+};
 
-function PlaceListCard({ place, color }: { place: Place; color: string }) {
+function PlaceDetails({ place, placement, showDescription = true }: {
+  place: Place; placement?: Placement; showDescription?: boolean;
+}) {
   const { theme } = useTheme();
-  const open = isOpenNow(place.hours) === true;
+  const cat = mapCategory(place);
+  const color = CAT_COLOR[cat];
+  const props = {
+    businessId: place.id, category: cat, sourceScreen: 'visit' as const,
+    placementType: placement?.placementType ?? ('standard' as const), placementId: placement?.placementId,
+  };
+  const cta = placement?.ctaLabel && placement.ctaUrl ? { label: placement.ctaLabel, url: placement.ctaUrl } : null;
+
   return (
-    <ListCard
-      name={place.name}
-      address={place.address}
-      color={color}
-      badge={open ? <OpenBadge /> : undefined}
-    >
-      {place.description ? (
-        <Text style={[lc.desc, { color: `${color}99` }]}>{place.description}</Text>
+    <>
+      {showDescription && place.description ? (
+        <Text style={[lc.desc, { color: `${color}b3` }]}>{place.description}</Text>
       ) : null}
       {place.hours ? (
-        <Text style={lc.hours}>{place.hours}</Text>
+        <View style={lc.hoursRow}>
+          <Ionicons name="time-outline" size={12} color="rgba(255,255,255,0.45)" />
+          <Text style={lc.hours}>{place.hours}</Text>
+        </View>
       ) : null}
-      <View style={lc.links}>
-        {place.orderUrl ? (
-          <TouchableOpacity onPress={() => openLink(place.orderUrl!)} activeOpacity={0.7}>
-            <Text style={[lc.link, { color: theme.acc }]}>Order online →</Text>
-          </TouchableOpacity>
+      {place.address ? <Text style={lc.fullAddress}>{place.address}</Text> : null}
+      <View style={lc.actions}>
+        {cta ? (
+          <ActionButton primary color={theme.acc} icon={CTA_ICON[cta.label] ?? 'open-outline'} label={cta.label}
+            onPress={() => { trackBusinessEvent(CTA_EVENT[cta.label] ?? 'business_cta_click', { ...props, action: cta.label }); openLink(cta.url); }} />
         ) : null}
-        {place.website ? (
-          <TouchableOpacity onPress={() => openLink(place.website!)} activeOpacity={0.7}>
-            <Text style={[lc.link, { color: theme.acc }]}>Website →</Text>
-          </TouchableOpacity>
+        {place.orderUrl && place.orderUrl !== cta?.url ? (
+          <ActionButton color={theme.acc} icon="bag-handle-outline" label="Order online"
+            onPress={() => { trackBusinessEvent('business_cta_click', { ...props, action: 'order_online' }); openLink(place.orderUrl!); }} />
+        ) : null}
+        {place.website && place.website !== cta?.url ? (
+          <ActionButton color={theme.acc} icon="globe-outline" label="Website"
+            onPress={() => { trackBusinessEvent('business_website_click', props); openLink(place.website!); }} />
         ) : null}
         {place.lat ? (
-          <TouchableOpacity onPress={() => openMaps(`${place.name}, ${place.address}`)} activeOpacity={0.7} style={lc.mapBtn}>
-            <Ionicons name="navigate-outline" size={11} color="rgba(255,255,255,0.4)" />
-            <Text style={lc.mapText}>Map it</Text>
-          </TouchableOpacity>
+          <ActionButton color={theme.acc} icon="navigate-outline" label="Map it"
+            onPress={() => { trackBusinessEvent('business_directions_click', props); openMaps(`${place.name}, ${place.address}`); }} />
         ) : null}
       </View>
-    </ListCard>
+    </>
   );
 }
 
-function AlsoListCard({ entry }: { entry: AlsoEntry }) {
+const expandOnLaunch = (id: string) => __DEV__ && DEV_VISIT.expand.includes(id);
+
+function PlaceRow({ place }: { place: Place }) {
+  const cat = mapCategory(place);
+  return (
+    <ListingRow
+      name={place.name}
+      address={shortAddress(place.address)}
+      icon={placeIcon(place)}
+      color={CAT_COLOR[cat]}
+      open={isOpenNow(place.hours) === true}
+      initiallyExpanded={expandOnLaunch(place.id)}
+      onExpand={() => trackBusinessEvent('business_expand', { businessId: place.id, category: cat, sourceScreen: 'visit', placementType: 'standard' })}
+    >
+      <PlaceDetails place={place} />
+    </ListingRow>
+  );
+}
+
+function PlacementCard({ place, placement }: { place: Place; placement: Placement }) {
+  const cat = mapCategory(place);
+  // Featured can carry its own promo line; otherwise the placement's short
+  // description, otherwise the listing's own.
+  const blurb = placement.promotionalText ?? placement.shortDescription ?? place.description;
+  return (
+    <EnhancedCard
+      placement={placement}
+      name={place.name}
+      address={shortAddress(place.address)}
+      description={blurb}
+      icon={placeIcon(place)}
+      color={CAT_COLOR[cat]}
+      open={isOpenNow(place.hours) === true}
+      initiallyExpanded={expandOnLaunch(place.id)}
+      onExpand={() => trackBusinessEvent('business_expand', {
+        businessId: place.id, category: cat, sourceScreen: 'visit',
+        placementType: placement.placementType, placementId: placement.placementId,
+      })}
+    >
+      <PlaceDetails place={place} placement={placement} showDescription={blurb !== place.description} />
+    </EnhancedCard>
+  );
+}
+
+function AlsoRow({ entry }: { entry: AlsoEntry }) {
   const stayColor = CAT_COLOR.stay;
   return (
-    <ListCard name={entry.name} address={entry.detail} color={stayColor}>
-      <Text style={[lc.desc, { color: `${stayColor}99` }]}>{entry.note}</Text>
+    <ListingRow name={entry.name} address={entry.detail} icon={HOTEL_ICON} color={stayColor}>
+      <Text style={[lc.desc, { color: `${stayColor}b3` }]}>{entry.note}</Text>
       <View style={lc.tagsRow}>
         {entry.caveats.map(c => (
           <View key={c} style={[lc.tag, { backgroundColor: `${stayColor}12`, borderColor: `${stayColor}28` }]}>
@@ -544,23 +414,22 @@ function AlsoListCard({ entry }: { entry: AlsoEntry }) {
         ))}
       </View>
       {entry.lat ? (
-        <TouchableOpacity onPress={() => openMaps(`${entry.name}, Jamestown NY`)} activeOpacity={0.7} style={lc.mapBtn}>
-          <Ionicons name="navigate-outline" size={11} color="rgba(255,255,255,0.4)" />
-          <Text style={lc.mapText}>Map it</Text>
-        </TouchableOpacity>
+        <View style={lc.actions}>
+          <ActionButton color={stayColor} icon="navigate-outline" label="Map it" onPress={() => openMaps(`${entry.name}, Jamestown NY`)} />
+        </View>
       ) : null}
-    </ListCard>
+    </ListingRow>
   );
 }
 
-function ParkListCard({ park }: { park: ParkEntry }) {
+function ParkRow({ park }: { park: ParkEntry }) {
   const { theme } = useTheme();
   const rgb = PARK_COLOR[park.id];
   const color = `rgb(${rgb})`;
 
   return (
-    <ListCard name={park.name} address={park.address} color={color}>
-      <Text style={[lc.desc, { color: `rgba(${rgb},0.6)` }]}>"{park.quote}"</Text>
+    <ListingRow name={park.name} address={shortAddress(park.address)} icon={PARK_ICON} color={rgbToHex(rgb)}>
+      <Text style={[lc.desc, { color: `rgba(${rgb},0.7)` }]}>"{park.quote}"</Text>
       <View style={lc.tagsRow}>
         {park.features.map(f => (
           <View key={f} style={[lc.tag, { backgroundColor: `rgba(${rgb},0.1)`, borderColor: `rgba(${rgb},0.2)` }]}>
@@ -569,7 +438,7 @@ function ParkListCard({ park }: { park: ParkEntry }) {
         ))}
       </View>
       {park.hasHistory && park.historyNote ? (
-        <Text style={[lc.histNote, { color: `rgba(${rgb},0.4)` }]}>{park.historyNote}</Text>
+        <Text style={[lc.histNote, { color: `rgba(${rgb},0.55)` }]}>{park.historyNote}</Text>
       ) : null}
       {park.hasDonate ? (
         <TouchableOpacity
@@ -581,27 +450,36 @@ function ParkListCard({ park }: { park: ParkEntry }) {
           <Text style={[lc.donateBtnText, { color: theme.acc }]}>Support the Lucille Ball Statue Fund →</Text>
         </TouchableOpacity>
       ) : null}
-      <TouchableOpacity onPress={() => openMaps(`${park.name}, ${park.address}`)} activeOpacity={0.7} style={lc.mapBtn}>
-        <Ionicons name="navigate-outline" size={11} color="rgba(255,255,255,0.4)" />
-        <Text style={lc.mapText}>Map it</Text>
-      </TouchableOpacity>
-    </ListCard>
+      <View style={lc.actions}>
+        <ActionButton color={color} icon="navigate-outline" label="Map it" onPress={() => openMaps(`${park.name}, ${park.address}`)} />
+      </View>
+    </ListingRow>
   );
 }
 
+// The icon tile tints with `${color}1f`, which needs hex.
+function rgbToHex(rgb: string): string {
+  return '#' + rgb.split(',').map(n => Number(n).toString(16).padStart(2, '0')).join('');
+}
+
 const lc = StyleSheet.create({
-  desc:       { fontFamily: 'Outfit', fontSize: 11, lineHeight: 16, fontStyle: 'italic' },
-  hours:      { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)' },
-  links:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  link:       { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700' },
-  mapBtn:     { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  mapText:    { fontFamily: 'Outfit', fontSize: 11, color: 'rgba(255,255,255,0.55)', fontWeight: '700' },
+  desc:       { fontFamily: 'Outfit', fontSize: 12.5, lineHeight: 18, fontStyle: 'italic' },
+  hoursRow:   { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  hours:      { flex: 1, fontFamily: 'Outfit', fontSize: 12.5, lineHeight: 17, color: 'rgba(255,255,255,0.6)' },
+  fullAddress:{ fontFamily: 'Outfit', fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.45)' },
+  actions:    { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  action:     {
+    flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 32,
+    paddingHorizontal: 11, borderRadius: 9, borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(148,163,184,0.22)', backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  actionText: { fontFamily: 'Outfit', fontSize: 12.5, fontWeight: '600' },
   tagsRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag:        { borderWidth: 1, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2 },
-  tagText:    { fontFamily: 'Outfit', fontSize: 9, fontWeight: '700', letterSpacing: 0.4 },
-  histNote:   { fontFamily: 'Outfit', fontSize: 10, lineHeight: 15 },
-  donateBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 10 },
-  donateBtnText: { fontFamily: 'Outfit', fontSize: 11, fontWeight: '700', flex: 1 },
+  tagText:    { fontFamily: 'Outfit', fontSize: 10, fontWeight: '700', letterSpacing: 0.4 },
+  histNote:   { fontFamily: 'Outfit', fontSize: 11, lineHeight: 16 },
+  donateBtn:  { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 10 },
+  donateBtnText: { fontFamily: 'Outfit', fontSize: 12, fontWeight: '700', flex: 1 },
 });
 
 // ─── Screen ────────────────────────────────────────────────────────
@@ -612,17 +490,24 @@ export default function VisitScreen() {
   const [openNow, setOpenNow] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackPreset, setFeedbackPreset] = useState<{ type: string; message: string }>({
-    type: 'business',
-    message: "I'd like to reserve a Featured slot on Visit. ",
+    type: 'suggestion',
+    message: '',
   });
   const [rateCardOpen, setRateCardOpen] = useState(false);
+
+  // Dev builds can add fixture listings for previews (lib/devVisitPreview.ts).
+  const previewMode = useDevVisitPreview();
+  const places = useMemo(() => [...PLACES, ...devPreviewPlaces(previewMode)], [previewMode]);
+  const placeById = useMemo(() => new Map(places.map(p => [p.id, p])), [places]);
+  const knownIds = useMemo(() => new Set(placeById.keys()), [placeById]);
+  const placements = usePlacements(knownIds);
 
   const q = search.trim().toLowerCase();
 
   // Places — filtered by category + search + open now.
   // Stay places get pulled out into their own section, so exclude them here.
   const browsePlaces = useMemo(() => {
-    return PLACES
+    return places
       .map(p => ({ ...p, _cat: mapCategory(p) }))
       .filter(p => p._cat !== 'stay')
       .filter(p => {
@@ -642,13 +527,13 @@ export default function VisitScreen() {
         const featDiff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
         return featDiff !== 0 ? featDiff : a.name.localeCompare(b.name);
       });
-  }, [active, q, openNow]);
+  }, [places, active, q, openNow]);
 
   // Stay-category places from PLACES (e.g. Chautauqua Harbor Hotel) — only for stay/all
   const showStay = active === 'all' || active === 'stay';
   const stayPlaces = useMemo(() => {
     if (!showStay) return [];
-    return PLACES
+    return places
       .map(p => ({ ...p, _cat: mapCategory(p) }))
       .filter(p => p._cat === 'stay')
       .filter(p => !q
@@ -659,7 +544,7 @@ export default function VisitScreen() {
         const featDiff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
         return featDiff !== 0 ? featDiff : a.name.localeCompare(b.name);
       });
-  }, [showStay, q]);
+  }, [places, showStay, q]);
 
   // Chain hotels (DoubleTree, La Quinta, etc.) — only for stay/all
   const filteredAlso = useMemo(() =>
@@ -678,14 +563,35 @@ export default function VisitScreen() {
     [showParks, q]
   );
 
-  const hasBrowseContent = browsePlaces.length > 0 || stayPlaces.length > 0 || filteredAlso.length > 0 || filteredParks.length > 0;
+  // Featured, then Local Spotlight, then standard rows. A placement shows
+  // only when its business passes the current search, category and Open
+  // filters (so it's in one of the lists above), and it's then taken out
+  // of its normal section so no business appears twice.
+  const { featured, spotlight, enhancedIds } = useMemo(
+    () => visiblePlacements(new Set([...browsePlaces, ...stayPlaces].map(p => p.id)), placements),
+    [browsePlaces, stayPlaces, placements],
+  );
+  const standardBrowse = browsePlaces.filter(p => !enhancedIds.has(p.id));
+  const standardStay = stayPlaces.filter(p => !enhancedIds.has(p.id));
+  const enhanced = [...featured, ...(spotlight ? [spotlight] : [])];
+
+  // The inquiry banner stays up while any Featured slot is unsold.
+  const slotsOpen = placements.featured.length < FEATURED_SLOTS;
+
+  const hasBrowseContent = enhanced.length > 0 || standardBrowse.length > 0 || standardStay.length > 0 || filteredAlso.length > 0 || filteredParks.length > 0;
 
   return (
     <ThemedBackground>
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Visit <Text style={{ color: theme.acc }}>Jamestown</Text></Text>
+            <Text
+              style={styles.title}
+              onLongPress={__DEV__ ? () => cycleDevVisitPreview() : undefined}
+              accessibilityRole="header"
+            >
+              Visit <Text style={{ color: theme.acc }}>Jamestown</Text>
+            </Text>
             <Text style={[styles.subtitle, { color: `rgba(${theme.accRGB},0.55)` }]}>Places to eat, drink, stay & explore</Text>
           </View>
         </View>
@@ -693,14 +599,8 @@ export default function VisitScreen() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
 
-        {/* ── Featured block — every active partner, every open, first thing a visitor sees ── */}
-        <VisitFeaturedBlock
-          onAdvertise={() => {
-            setFeedbackPreset({ type: 'business', message: "I'd like to reserve a Featured slot on Visit. " });
-            setFeedbackOpen(true);
-          }}
-          onViewRateCard={() => setRateCardOpen(true)}
-        />
+        {/* ── Inquiry banner (rate card) while a Featured slot is open ── */}
+        {slotsOpen && <VisitAdSellCard onViewRateCard={() => setRateCardOpen(true)} />}
 
         {/* ── Search bar + Open Now toggle ────────────────── */}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
@@ -763,34 +663,32 @@ export default function VisitScreen() {
           <>
             <Text style={[styles.sectionLabel, { color: `rgba(${theme.accRGB},0.45)` }]}>Browse</Text>
 
-            {browsePlaces.map(p => (
-              <PlaceListCard
-                key={p.id}
-                place={p}
-                color={CAT_COLOR[p._cat] ?? theme.acc}
-              />
+            {enhanced.map(pl => (
+              <PlacementCard key={pl.placementId} place={placeById.get(pl.businessId)!} placement={pl} />
             ))}
 
-            {(stayPlaces.length > 0 || filteredAlso.length > 0) && (
+            <ListingGroup>
+              {standardBrowse.map(p => <PlaceRow key={p.id} place={p} />)}
+            </ListingGroup>
+
+            {(standardStay.length > 0 || filteredAlso.length > 0) && (
               <>
-                {browsePlaces.length > 0 && (
+                {(standardBrowse.length > 0 || enhanced.length > 0) && (
                   <Text style={[styles.groupLabel, { color: 'rgba(255,255,255,0.55)' }]}>Where to stay</Text>
                 )}
-                {stayPlaces.map(p => (
-                  <PlaceListCard
-                    key={p.id}
-                    place={p}
-                    color={CAT_COLOR.stay ?? theme.acc}
-                  />
-                ))}
-                {filteredAlso.map(e => <AlsoListCard key={e.name} entry={e} />)}
+                <ListingGroup>
+                  {standardStay.map(p => <PlaceRow key={p.id} place={p} />)}
+                  {filteredAlso.map(e => <AlsoRow key={e.name} entry={e} />)}
+                </ListingGroup>
               </>
             )}
 
             {filteredParks.length > 0 && (
               <>
                 <Text style={[styles.groupLabel, { color: 'rgba(255,255,255,0.55)' }]}>Parks & history</Text>
-                {filteredParks.map(p => <ParkListCard key={p.id} park={p} />)}
+                <ListingGroup>
+                  {filteredParks.map(p => <ParkRow key={p.id} park={p} />)}
+                </ListingGroup>
               </>
             )}
           </>

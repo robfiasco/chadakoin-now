@@ -18,6 +18,7 @@ import { AddToHomeScreen } from '../components/AddToHomeScreen';
 import { UpdateRequiredScreen } from '../components/UpdateRequiredScreen';
 import { useUpdateCheck } from '../lib/useUpdateCheck';
 import { onboardingResetRef } from '../lib/onboardingReset';
+import { DEV_VISIT } from '../lib/devVisitPreview';
 import { AppChromeProvider } from '../lib/AppChrome';
 import { LinearGradient } from 'expo-linear-gradient';
 import OnboardingScreen from './onboarding';
@@ -100,7 +101,10 @@ function AppLayout() {
   const { boot, sections } = useCivic();
   const { required: updateRequired, storeUrl } = useUpdateCheck();
   const { selectedStory, closeStory } = useOldJamestown();
-  const [activePage, setActivePage] = useState(0);
+  // Dev builds can open straight on Visit for reviewing listings
+  // (lib/devVisitPreview.ts); production always starts on Home.
+  const startPage = __DEV__ && DEV_VISIT.openOnLaunch ? 4 : 0;
+  const [activePage, setActivePage] = useState(startPage);
   const [tabBarHiders, setTabBarHiders] = useState(0);
   const tabBarHidden = tabBarHiders > 0;
   const appChrome = useMemo(() => ({
@@ -175,7 +179,7 @@ function AppLayout() {
       <PagerView
         ref={pagerRef}
         style={{ flex: 1 }}
-        initialPage={0}
+        initialPage={startPage}
         onPageSelected={(e: { nativeEvent: { position: number } }) => setActivePage(e.nativeEvent.position)}
         overdrag
       >
