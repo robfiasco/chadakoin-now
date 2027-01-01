@@ -32,3 +32,8 @@ google-service-account.json
 env.local
 !.env.example
 !.env.local.example
+
+# Local archive and mobile build artifacts (not for Git)
+archive/
+*.aab
+*.apk
