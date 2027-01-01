@@ -10,7 +10,9 @@
 // Hobby plan caps a deployment at 12): app-config.js serves it, and
 // vercel.json rewrites /api/notices there, so the public URL is unchanged.
 
+import { createHash } from 'node:crypto';
 import { easternDateKey } from './_eastern.js';
+import { FEEDS, readRelay, activeAlerts } from './bpu.js';
 
 const LEAF_SOURCE = 'https://www.jamestownny.gov/city-of-jamestown-announces-2026-leaf-collection-schedule/';
 
@@ -379,7 +381,59 @@ function currentBadge(badges, today) {
 // still gets (and shows) every notice.
 const HOME_LIMIT = 3;
 
-export function noticesHandler(req, res) {
+// ── Live BPU alerts ──────────────────────────────────────────────
+// Every active alert in the relay copy becomes a notice at the top of the
+// list, and it disappears once BPU takes the alert down (the relay
+// re-fetches every 10 min). Snow emergencies are skipped: Home already
+// shows them as their own banner. Read only from the relay, never BPU.
+
+const BPU_HOST = /^https:\/\/(www\.)?jamestownnybpu\.gov\//i;
+
+const postedEastern = ms => new Date(ms).toLocaleString('en-US', {
+  timeZone: 'America/New_York',
+  month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+});
+
+// Stable across refreshes so Home keeps the same card (and React key).
+function bpuNoticeId(link, fallback) {
+  const aid = /[?&]AID=(\d+)/i.exec(link)?.[1];
+  if (aid) return `bpu-alert-${aid}`;
+  return `bpu-alert-${createHash('sha1').update(link || fallback).digest('hex').slice(0, 12)}`;
+}
+
+export function bpuAlertNotices(items, now = Date.now()) {
+  return activeAlerts(items, now)
+    .filter(a => a.title && !/snow emergency/i.test(a.title))
+    .map(a => {
+      // Feed text is untrusted: only link back to BPU's own site.
+      const link = BPU_HOST.test(a.link) ? a.link : '';
+      const posted = Date.parse(a.pubDate);
+      return {
+        id: bpuNoticeId(link, `${a.title}|${a.pubDate}`),
+        category: 'BPU',
+        title: a.title.slice(0, 120),
+        summary: a.description.slice(0, 600),
+        badge: 'Active',
+        sections: a.description ? [{ heading: 'Details', body: a.description.slice(0, 2000) }] : [],
+        links: link ? [{ label: 'BPU alert', url: link }] : [],
+        source: `Jamestown BPU · ${postedEastern(posted)} ET`,
+      };
+    });
+}
+
+// A relay that can't be read just means no BPU notices this time.
+async function loadBpuNotices() {
+  try {
+    const { items } = await readRelay(FEEDS.alerts);
+    return bpuAlertNotices(items);
+  } catch (err) {
+    console.error(`[notices] BPU relay unreadable: ${err?.name ?? 'Error'}: ${err?.message ?? err}`);
+    return [];
+  }
+}
+
+export async function noticesHandler(req, res) {
+  const bpu = await loadBpuNotices();
   try {
     const today = easternDateKey(resolveNow(req));
     const notices = NOTICES
@@ -393,11 +447,13 @@ export function noticesHandler(req, res) {
       // Array.prototype.sort is stable, so ties keep their listed order.
       .sort((a, b) => (a.sortDate < b.sortDate ? -1 : a.sortDate > b.sortDate ? 1 : 0));
 
-    // Short TTL: windows and badges flip at Eastern midnight.
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
-    res.status(200).json({ notices, homeLimit: HOME_LIMIT, hiddenServices: HIDDEN_SERVICES });
+    // Short TTL so a resolved BPU alert drops off within minutes of the
+    // relay's next copy; date windows and badges flip at Eastern midnight.
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=60');
+    // BPU alerts lead, so they stay within Home's first HOME_LIMIT cards.
+    res.status(200).json({ notices: [...bpu, ...notices], homeLimit: HOME_LIMIT, hiddenServices: HIDDEN_SERVICES });
   } catch {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json({ notices: [], homeLimit: HOME_LIMIT, hiddenServices: HIDDEN_SERVICES });
+    res.status(200).json({ notices: bpu, homeLimit: HOME_LIMIT, hiddenServices: HIDDEN_SERVICES });
   }
 }

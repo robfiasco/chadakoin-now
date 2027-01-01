@@ -17,6 +17,7 @@ import { SKUNKS_SCHEDULE } from '../lib/skunksSchedule';
 import { useCivic } from '../lib/CivicDataContext';
 import { dark } from '../lib/colors';
 import { openLink } from '../lib/openLink';
+import { localDateKey } from '../data/bpuHolidays';
 import FeedbackScreen from './feedback';
 
 // ── Category colors & icons ───────────────────────────────────────
@@ -639,10 +640,11 @@ const evtCard = StyleSheet.create({
 });
 
 // ── Day header ────────────────────────────────────────────────────
-function DayHeader({ label, dow }: { label: string; dow: string }) {
+// dateKey is the group's local YYYY-MM-DD. Comparing the whole date keeps
+// Fri Jan 15 from reading as TODAY on Fri Jan 1.
+function DayHeader({ dateKey, label, dow }: { dateKey: string; label: string; dow: string }) {
   const { theme } = useTheme();
-  const isToday = dow === new Date().toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase()
-    && label.includes(String(new Date().getDate()));
+  const isToday = dateKey === localDateKey(new Date());
 
   return (
     <View style={[dh.row, { backgroundColor: theme.bg }]}>
@@ -956,7 +958,7 @@ export default function EventsScreen() {
           </View>
         ) : (
           dayGroups.flatMap(group => [
-            <DayHeader key={`h-${group.dateKey}`} label={group.label} dow={group.dow} />,
+            <DayHeader key={`h-${group.dateKey}`} dateKey={group.dateKey} label={group.label} dow={group.dow} />,
             <View key={`d-${group.dateKey}`} style={{ marginBottom: 6 }}>
               {group.events.map((e, i) => <EventCard key={i} event={e} />)}
             </View>,

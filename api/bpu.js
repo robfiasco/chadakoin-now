@@ -15,12 +15,19 @@ import { XMLParser } from 'fast-xml-parser';
 
 // Overridable only for local testing of the "relay unreadable" path.
 const RELAY_BASE = () => process.env.BPU_RELAY_BASE || 'https://chadakoindigital.com/feeds/';
-const FEEDS = {
+export const FEEDS = {
   alerts: { file: 'bpu-alerts.xml', statusKey: 'alerts' },
   meetings: { file: 'bpu-meetings.xml', statusKey: 'meetings' },
 };
 const RELAY_TIMEOUT_MS = 5_000;
 const ALERT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // same 7-day window the app used
+
+// Alerts posted within the window. Shared with /api/notices so Home's BPU
+// notices and /api/bpu-alerts agree on what counts as active.
+export function activeAlerts(items, now = Date.now()) {
+  const cutoff = now - ALERT_WINDOW_MS;
+  return items.filter(a => Date.parse(a.pubDate) >= cutoff);
+}
 
 const parser = new XMLParser({ ignoreAttributes: true, processEntities: true });
 
@@ -47,7 +54,7 @@ function stripHtml(s) {
 
 // Reads one relay feed: its RSS items and when the relay last fetched it
 // successfully. Throws if the copy can't be read or isn't RSS.
-async function readRelay({ file, statusKey }) {
+export async function readRelay({ file, statusKey }) {
   const base = RELAY_BASE();
   const [feedRes, statusRes] = await Promise.all([
     fetchWithTimeout(base + file),
@@ -85,9 +92,8 @@ export default async function handler(req, res) {
     if (req.query.feed === 'meetings') {
       return res.status(200).json({ items: items.map(({ title, pubDate }) => ({ title, pubDate })), fetchedAt });
     }
-    const cutoff = Date.now() - ALERT_WINDOW_MS;
-    const activeAlerts = items.filter(a => Date.parse(a.pubDate) >= cutoff);
-    return res.status(200).json({ hasActiveAlerts: activeAlerts.length > 0, activeAlerts, fetchedAt });
+    const active = activeAlerts(items);
+    return res.status(200).json({ hasActiveAlerts: active.length > 0, activeAlerts: active, fetchedAt });
   } catch (err) {
     console.error(`[bpu] ${feed.file} unreadable: ${err?.name ?? 'Error'}: ${err?.message ?? err}`);
     res.setHeader('Cache-Control', 'no-store');
